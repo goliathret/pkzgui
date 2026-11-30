@@ -99,13 +99,8 @@ namespace
     {
         DecodedAudio decoded;
         decoded.files = std::make_shared<TemporaryDirectory>();
-        const auto input = decoded.files->Path() / "source.wav";
         decoded.wav = decoded.files->Path() / "decoded.wav";
-        WriteFile(input, sample.BuildWave());
-        if (sample.IsPC())
-            std::filesystem::copy_file(input, decoded.wav);
-        else
-            DecodeXma2ToWav(input, decoded.wav);
+        ExportWav(sample, decoded.wav);
 
         decoded.play = exportPath.empty();
         if (decoded.play)
@@ -200,6 +195,19 @@ namespace
             requested = Command::ExtractAudio;
         return requested;
     }
+}
+
+void ExportWav(const RZAudioSample& sample, const std::filesystem::path& path)
+{
+    if (sample.IsPC())
+    {
+        WriteFile(path, sample.BuildWave());
+        return;
+    }
+    const TemporaryDirectory files;
+    const auto input = files.Path() / "source.wav";
+    WriteFile(input, sample.BuildWave());
+    DecodeXma2ToWav(input, path);
 }
 
 bool IsAudioSelection(const PackageSession& session, const std::optional<CMChunkResourceHeader>& resource)

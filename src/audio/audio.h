@@ -2,11 +2,13 @@
 #include "app/app_menu.h"
 #include "package/package_session.h"
 #include "Resource/RZAudioSample.h"
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
+void ExportWav(const RZAudioSample& sample, const std::filesystem::path& path);
 bool IsAudioSelection(const PackageSession& session, const std::optional<CMChunkResourceHeader>& resource);
 RZAudioSample SelectedAudioSample(const PackageSession& session);
 
