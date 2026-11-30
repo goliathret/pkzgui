@@ -105,25 +105,32 @@ void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& heade
 void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const std::string& path,
     uint32_t width, uint32_t height)
 {
+    const auto bytes = ReadFile(std::filesystem::u8path(path));
+    if (!IsDds(bytes))
+    {
+        ReplaceTexture(session, header, DecodeTextureImage(bytes), width, height);
+        return;
+    }
+    if (!session.package || header.GetResourceType() != kCMResourceType_Texture)
+        throw std::runtime_error("Select a texture first.");
+    RZTexture texture = RZTexture::Load(*session.package, header);
+    if (width != texture.PreviewWidth() || height != texture.desc.height)
+        throw std::runtime_error("DDS replacement must keep the texture dimensions.");
+    texture.ReplaceDds(bytes);
+    texture.Store(*session.package);
+    session.MarkEdited("Texture replaced (original format kept). Save the package to write to disk.", header);
+}
+
+void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const BUPng::Image& image,
+    uint32_t width, uint32_t height)
+{
     if (!width || !height || width > kMaxTextureSize || height > kMaxTextureSize)
         throw std::runtime_error("Width/height must be between 1 and 4096.");
     if (!session.package || header.GetResourceType() != kCMResourceType_Texture)
         throw std::runtime_error("Select a texture first.");
-
-    const auto bytes = ReadFile(std::filesystem::u8path(path));
     RZTexture texture = RZTexture::Load(*session.package, header);
-    if (IsDds(bytes))
-    {
-        if (width != texture.PreviewWidth() || height != texture.desc.height)
-            throw std::runtime_error("DDS replacement must keep the texture dimensions.");
-        texture.ReplaceDds(bytes);
-    }
-    else
-    {
-        const auto image = DecodeTextureImage(bytes);
-        const auto rgba = ResizeNearest(image, width, height);
-        texture.Reencode(rgba.data(), width, height);
-    }
+    const auto rgba = ResizeNearest(image, width, height);
+    texture.Reencode(rgba.data(), width, height);
     texture.Store(*session.package);
     session.MarkEdited("Texture replaced (original format kept). Save the package to write to disk.", header);
 }

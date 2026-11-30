@@ -23,6 +23,8 @@ BUPng::Image DecodeTextureImage(const std::vector<uint8_t>& file);
 void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& header, const std::string& path);
 void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const std::string& path,
     uint32_t width, uint32_t height);
+void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const BUPng::Image& image,
+    uint32_t width, uint32_t height);
 
 class TexturePreview
 {
