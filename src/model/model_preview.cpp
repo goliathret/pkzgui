@@ -406,6 +406,9 @@ void ModelPreview::Update(const PackageSession& session)
     const bool sameModel = key.SameChunk(shown);
     const int previousMaterial = selectedMaterial;
     const size_t previousPart = environmentPart;
+    std::vector<std::vector<TextureLayer>> previousLayers;
+    for (MaterialState& material : materials)
+        previousLayers.push_back(std::move(material.layers));
     Clear();
     shown = key;
     if (!key.package || !key.chunk)
@@ -435,6 +438,9 @@ void ModelPreview::Update(const PackageSession& session)
                 if (environment)
                     SelectEnvironmentPart(previousPart);
                 selectedMaterial = std::clamp(previousMaterial, 0, std::max(0, int(materials.size()) - 1));
+                if (previousLayers.size() == materials.size())
+                    for (size_t i = 0; i < materials.size(); ++i)
+                        materials[i].layers = std::move(previousLayers[i]);
             }
             Log("Model " + name + ": " + std::to_string(geometry.meshes.size()) + " meshes, " +
                 std::to_string(vertexCount) + " vertices, " + std::to_string(triangleCount) +
