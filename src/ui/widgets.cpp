@@ -18,7 +18,7 @@ namespace
         return false;
     }
 
-    void DrawChunk(const CMChunk& chunk, const CMChunk*& selected, bool root,
+    void DrawChunk(const CMChunk& chunk, const CMChunk*& selected, bool root, ChunkSorter& sorter,
                    const std::vector<const CMChunk*>& revealPath)
     {
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick;
@@ -38,8 +38,8 @@ namespace
             selected = &chunk;
         if (!open || chunk.children.empty())
             return;
-        for (const CMChunk& child : chunk.children)
-            DrawChunk(child, selected, false, revealPath);
+        for (const CMChunk* child : sorter.Children(&chunk))
+            DrawChunk(*child, selected, false, sorter, revealPath);
         ImGui::TreePop();
     }
 }
@@ -103,15 +103,15 @@ void FieldRow(const char* name, const char* type, const std::string& value)
     ImGui::SetItemTooltip("%s", value.c_str());
 }
 
-void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, bool revealSelected)
+void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, bool revealSelected)
 {
     std::vector<const CMChunk*> path;
     if (revealSelected)
         for (const auto& root : package.rootChunks)
             if (FindChunkPath(root, selected, path))
                 break;
-    for (const CMChunk& root : package.rootChunks)
-        DrawChunk(root, selected, true, path);
+    for (const CMChunk* root : sorter.Children(nullptr))
+        DrawChunk(*root, selected, true, sorter, path);
 }
 
 void DebugLog::Add(std::string message)

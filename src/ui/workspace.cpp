@@ -1,6 +1,7 @@
 #include "ui/workspace.h"
 #include "ui/widgets.h"
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace
@@ -121,11 +122,19 @@ void Workspace::DrawChunkPanel()
         ImGui::SetKeyboardFocusHere();
         focusSearch = false;
     }
-    ImGui::SetNextItemWidth(-1);
+    const float sortWidth = ImGui::GetFontSize() * 7 + ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x * 2;
+    const bool sameLine = ImGui::GetContentRegionAvail().x >= sortWidth + ImGui::GetFontSize() * 8;
+    ImGui::SetNextItemWidth(sameLine ? -sortWidth : -1);
     const bool changed = ImGui::InputTextWithHint("##Package search", "Search names, types, IDs...", searchText,
         sizeof(searchText), ImGuiInputTextFlags_EscapeClearsAll);
+    if (sameLine)
+        ImGui::SameLine();
+    DrawSortControls();
+    const bool resorted = sorter.Update(session);
     if (changed || rebuilt)
         packageSearch.Filter(searchText);
+    if (changed || rebuilt || resorted)
+        packageSearch.Sort(sorter);
     if (searchText[0])
     {
         ImGui::TextDisabled("%zu matches", packageSearch.Count());
@@ -143,8 +152,25 @@ void Workspace::DrawChunkPanel()
             }
     }
     else if (session.package)
-        DrawChunkTree(*session.package, session.selected, std::exchange(revealSelection, false));
+        DrawChunkTree(*session.package, session.selected, sorter, std::exchange(revealSelection, false));
     ImGui::EndChild();
+}
+
+void Workspace::DrawSortControls()
+{
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+    if (ImGui::BeginCombo("##Sort", kSortKeyNames[int(sorter.key)]))
+    {
+        for (int i = 0; i < int(std::size(kSortKeyNames)); ++i)
+            if (ImGui::Selectable(kSortKeyNames[i], int(sorter.key) == i))
+                sorter.key = SortKey(i);
+        ImGui::EndCombo();
+    }
+    ImGui::SetItemTooltip("Sort by");
+    ImGui::SameLine();
+    if (ImGui::ArrowButton("##Sort direction", sorter.descending ? ImGuiDir_Down : ImGuiDir_Up))
+        sorter.descending = !sorter.descending;
+    ImGui::SetItemTooltip(sorter.descending ? "Descending" : "Ascending");
 }
 
 void Workspace::DrawResourcePanel()

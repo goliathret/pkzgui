@@ -60,6 +60,7 @@ private:
 
     void DrawMainColumn(float width, float height);
     void DrawChunkPanel();
+    void DrawSortControls();
     void DrawResourcePanel();
     void DrawLogPanel();
     void DrawInspectorColumn(float height);
@@ -88,6 +89,7 @@ private:
     char searchText[256] = {};
     bool focusSearch = false;
     bool revealSelection = false;
+    ChunkSorter sorter;
     TextureUsageIndex textureUsageIndex;
     SelectionKey usageIndexKey;
     SelectionKey usageSelection;

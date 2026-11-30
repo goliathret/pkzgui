@@ -1,5 +1,6 @@
 #pragma once
 #include "Package/PKPackage.h"
+#include "package/package_sort.h"
 #include "imgui.h"
 #include <cstdint>
 #include <deque>
@@ -20,7 +21,7 @@ bool BeginFieldTable();
 void EndFieldTable();
 void FieldRow(const char* name, const char* type, const std::string& value);
 
-void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, bool revealSelected = false);
+void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, bool revealSelected = false);
 
 class DebugLog
 {
