@@ -199,6 +199,16 @@ std::string PickPackageDestination(GLFWwindow* parent, const std::string& defaul
     return PickSaveFile(parent, kPackageFilter, kPackageExtensions, defaultName);
 }
 
+std::string PickFolder(GLFWwindow* parent)
+{
+    const DialogSession session;
+    nfdpickfolderu8args_t args{};
+    args.parentWindow = NativeParent(parent);
+    nfdu8char_t* path = nullptr;
+    const nfdresult_t result = NFD_PickFolderU8_With(&path, &args);
+    return TakeDialogResult(result, path);
+}
+
 std::filesystem::path ExecutableDirectory()
 {
     std::filesystem::path executable;

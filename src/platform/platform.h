@@ -36,6 +36,7 @@ std::string PickOpenFile(GLFWwindow* parent, const char* filterName, const char*
 std::string PickSaveFile(GLFWwindow* parent, const char* filterName, const char* extensions, const std::string& defaultName);
 std::string PickPackage(GLFWwindow* parent);
 std::string PickPackageDestination(GLFWwindow* parent, const std::string& defaultName);
+std::string PickFolder(GLFWwindow* parent);
 
 std::filesystem::path ExecutableDirectory();
 int RunProcess(const std::vector<std::filesystem::path>& arguments, std::chrono::seconds timeout);

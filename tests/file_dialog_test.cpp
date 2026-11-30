@@ -54,6 +54,8 @@ extern "C"
     { return Choose(path); }
     nfdresult_t NFD_SaveDialogU8_With_Impl(nfdversion_t, nfdu8char_t** path, const nfdsavedialogu8args_t*)
     { return Choose(path); }
+    nfdresult_t NFD_PickFolderU8_With_Impl(nfdversion_t, nfdu8char_t** path, const nfdpickfolderu8args_t*)
+    { return Choose(path); }
 }
 
 int main(int argc, char** argv)
