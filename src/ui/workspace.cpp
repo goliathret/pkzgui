@@ -138,21 +138,7 @@ void Workspace::DrawChunkPanel()
     if (changed && !searchText[0])
         revealSelection = true;
     if (searchText[0])
-    {
-        ImGui::TextDisabled("%zu matches", packageSearch.Count());
-        ImGuiListClipper clipper;
-        clipper.Begin(int(packageSearch.Count()));
-        while (clipper.Step())
-            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
-            {
-                const auto& result = packageSearch.Result(size_t(row));
-                ImGui::PushID(result.chunk);
-                if (ImGui::Selectable(result.label.c_str(), result.chunk == session.selected))
-                    session.selected = result.chunk;
-                ImGui::SetItemTooltip("%s", result.path.c_str());
-                ImGui::PopID();
-            }
-    }
+        DrawSearchResults();
     else if (session.package)
         DrawChunkTree(*session.package, session.selected, sorter, std::exchange(revealSelection, false));
     ImGui::EndChild();
@@ -173,6 +159,23 @@ void Workspace::DrawSortControls()
     if (ImGui::ArrowButton("##Sort direction", sorter.descending ? ImGuiDir_Down : ImGuiDir_Up))
         sorter.descending = !sorter.descending;
     ImGui::SetItemTooltip(sorter.descending ? "Descending" : "Ascending");
+}
+
+void Workspace::DrawSearchResults()
+{
+    ImGui::TextDisabled("%zu matches", packageSearch.Count());
+    ImGuiListClipper clipper;
+    clipper.Begin(int(packageSearch.Count()));
+    while (clipper.Step())
+        for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
+        {
+            const auto& result = packageSearch.Result(size_t(row));
+            ImGui::PushID(result.chunk);
+            if (ImGui::Selectable(result.label.c_str(), result.chunk == session.selected))
+                session.selected = result.chunk;
+            ImGui::SetItemTooltip("%s", result.path.c_str());
+            ImGui::PopID();
+        }
 }
 
 void Workspace::DrawResourcePanel()

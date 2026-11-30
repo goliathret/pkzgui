@@ -61,6 +61,7 @@ private:
     void DrawMainColumn(float width, float height);
     void DrawChunkPanel();
     void DrawSortControls();
+    void DrawSearchResults();
     void DrawResourcePanel();
     void DrawLogPanel();
     void DrawInspectorColumn(float height);
