@@ -62,6 +62,7 @@ private:
     void DrawChunkPanel();
     void DrawSortControls();
     void DrawSearchResults();
+    void HandleChunkKeys();
     void DrawResourcePanel();
     void DrawLogPanel();
     void DrawInspectorColumn(float height);
@@ -89,8 +90,9 @@ private:
     SelectionKey searchKey;
     char searchText[256] = {};
     bool focusSearch = false;
-    bool revealSelection = false;
     ChunkSorter sorter;
+    ChunkTree tree;
+    int followResult = -1;
     TextureUsageIndex textureUsageIndex;
     SelectionKey usageIndexKey;
     SelectionKey usageSelection;

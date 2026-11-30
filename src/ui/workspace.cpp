@@ -108,7 +108,7 @@ void Workspace::DrawMainColumn(float width, float height)
 
 void Workspace::DrawChunkPanel()
 {
-    BeginPanel("Chunks", ImVec2(panes.chunksWidth, 0), ImGuiWindowFlags_HorizontalScrollbar);
+    BeginPanel("Chunks", ImVec2(panes.chunksWidth, 0), ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoNavInputs);
     PanelTitle("Chunks");
     const SelectionKey key{session.package.get(), nullptr, session.revision};
     const bool rebuilt = key != searchKey;
@@ -136,11 +136,12 @@ void Workspace::DrawChunkPanel()
     if (changed || rebuilt || resorted)
         packageSearch.Sort(sorter);
     if (changed && !searchText[0])
-        revealSelection = true;
+        tree.reveal = true;
     if (searchText[0])
         DrawSearchResults();
     else if (session.package)
-        DrawChunkTree(*session.package, session.selected, sorter, std::exchange(revealSelection, false));
+        DrawChunkTree(*session.package, session.selected, sorter, tree);
+    HandleChunkKeys();
     ImGui::EndChild();
 }
 
@@ -166,6 +167,8 @@ void Workspace::DrawSearchResults()
     ImGui::TextDisabled("%zu matches", packageSearch.Count());
     ImGuiListClipper clipper;
     clipper.Begin(int(packageSearch.Count()));
+    if (followResult >= 0 && followResult < int(packageSearch.Count()))
+        clipper.IncludeItemByIndex(followResult);
     while (clipper.Step())
         for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
         {
@@ -173,9 +176,67 @@ void Workspace::DrawSearchResults()
             ImGui::PushID(result.chunk);
             if (ImGui::Selectable(result.label.c_str(), result.chunk == session.selected))
                 session.selected = result.chunk;
+            if (row == followResult)
+                KeepItemVisible();
             ImGui::SetItemTooltip("%s", result.path.c_str());
             ImGui::PopID();
         }
+    followResult = -1;
+}
+
+void Workspace::HandleChunkKeys()
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) || io.KeyCtrl || io.KeySuper || io.KeyAlt)
+        return;
+    const int page = std::max(1, int(ImGui::GetWindowHeight() / ImGui::GetFrameHeightWithSpacing()) - 1);
+    int step = ImGui::IsKeyPressed(ImGuiKey_DownArrow) ? 1
+        : ImGui::IsKeyPressed(ImGuiKey_UpArrow)        ? -1
+        : ImGui::IsKeyPressed(ImGuiKey_PageDown)       ? page
+        : ImGui::IsKeyPressed(ImGuiKey_PageUp)         ? -page
+                                                       : 0;
+    const bool browsing = !searchText[0] && !io.WantTextInput;
+    const bool expand = browsing && ImGui::IsKeyPressed(ImGuiKey_RightArrow);
+    const bool collapse = browsing && ImGui::IsKeyPressed(ImGuiKey_LeftArrow);
+    if (!step && !expand && !collapse)
+        return;
+
+    std::vector<ChunkRow> results;
+    if (searchText[0])
+        for (size_t i = 0; i < packageSearch.Count(); ++i)
+            results.push_back({packageSearch.Result(i).chunk});
+    const auto& rows = searchText[0] ? results : tree.rows;
+    if (rows.empty())
+        return;
+    const auto current = std::find_if(rows.begin(), rows.end(),
+        [&](const ChunkRow& row) { return row.chunk == session.selected; });
+    if (current == rows.end())
+        step = 0;
+    else if (expand && !current->chunk->children.empty())
+    {
+        if (!current->open)
+        {
+            tree.toggle = current->chunk;
+            tree.toggleOpen = true;
+        }
+        step = current->open;
+    }
+    else if (collapse)
+    {
+        if (current->open)
+        {
+            tree.toggle = current->chunk;
+            tree.toggleOpen = false;
+        }
+        else if (current->parent)
+            step = int(std::find_if(rows.begin(), rows.end(),
+                           [&](const ChunkRow& row) { return row.chunk == current->parent; }) - current);
+    }
+    const int index = current == rows.end() ? 0 : int(current - rows.begin());
+    const int target = std::clamp(index + step, 0, int(rows.size()) - 1);
+    session.selected = rows[size_t(target)].chunk;
+    tree.follow = true;
+    followResult = searchText[0] ? target : -1;
 }
 
 void Workspace::DrawResourcePanel()
@@ -337,7 +398,7 @@ void Workspace::NavigateTextureReference()
     {
         session.selected = usage->resource;
         searchText[0] = 0;
-        revealSelection = true;
+        tree.reveal = true;
         RefreshSelection();
         if (usage->environmentPart >= 0)
             modelPreview.SelectEnvironmentPart(size_t(usage->environmentPart));

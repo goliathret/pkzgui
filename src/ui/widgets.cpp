@@ -18,28 +18,33 @@ namespace
         return false;
     }
 
-    void DrawChunk(const CMChunk& chunk, const CMChunk*& selected, bool root, ChunkSorter& sorter,
-                   const std::vector<const CMChunk*>& revealPath)
+    void DrawChunk(const CMChunk& chunk, const CMChunk* parent, const CMChunk*& selected, ChunkSorter& sorter,
+                   ChunkTree& tree, const std::vector<const CMChunk*>& revealPath)
     {
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick;
         if (chunk.children.empty())
             flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-        if (root)
+        if (!parent)
             flags |= ImGuiTreeNodeFlags_DefaultOpen;
         if (&chunk == selected)
             flags |= ImGuiTreeNodeFlags_Selected;
 
         if (std::find(revealPath.begin(), revealPath.end(), &chunk) != revealPath.end())
             ImGui::SetNextItemOpen(true);
+        else if (&chunk == tree.toggle)
+            ImGui::SetNextItemOpen(tree.toggleOpen);
         const bool open = ImGui::TreeNodeEx(&chunk, flags, "%s", PackageChunkLabel(chunk).c_str());
-        if (!revealPath.empty() && &chunk == selected)
+        tree.rows.push_back({&chunk, parent, open && !chunk.children.empty()});
+        if (&chunk == selected && !revealPath.empty())
             ImGui::SetScrollHereY(0.5f);
+        else if (&chunk == selected && tree.follow)
+            KeepItemVisible();
         if (ImGui::IsItemClicked())
             selected = &chunk;
         if (!open || chunk.children.empty())
             return;
         for (const CMChunk* child : sorter.Children(&chunk))
-            DrawChunk(*child, selected, false, sorter, revealPath);
+            DrawChunk(*child, &chunk, selected, sorter, tree, revealPath);
         ImGui::TreePop();
     }
 }
@@ -103,15 +108,31 @@ void FieldRow(const char* name, const char* type, const std::string& value)
     ImGui::SetItemTooltip("%s", value.c_str());
 }
 
-void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, bool revealSelected)
+void KeepItemVisible()
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float scroll = ImGui::GetScrollY();
+    const float top = ImGui::GetItemRectMin().y - ImGui::GetWindowPos().y + scroll - style.ItemSpacing.y;
+    const float bottom = ImGui::GetItemRectMax().y - ImGui::GetWindowPos().y + scroll + style.ItemSpacing.y;
+    const float height = ImGui::GetWindowHeight() - (ImGui::GetScrollMaxX() > 0 ? style.ScrollbarSize : 0.0f);
+    if (top < scroll)
+        ImGui::SetScrollY(top);
+    else if (bottom > scroll + height)
+        ImGui::SetScrollY(bottom - height);
+}
+
+void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, ChunkTree& tree)
 {
     std::vector<const CMChunk*> path;
-    if (revealSelected)
+    if (tree.reveal)
         for (const auto& root : package.rootChunks)
             if (FindChunkPath(root, selected, path))
                 break;
+    tree.rows.clear();
     for (const CMChunk* root : sorter.Children(nullptr))
-        DrawChunk(*root, selected, true, sorter, path);
+        DrawChunk(*root, nullptr, selected, sorter, tree, path);
+    tree.toggle = nullptr;
+    tree.reveal = tree.follow = false;
 }
 
 void DebugLog::Add(std::string message)

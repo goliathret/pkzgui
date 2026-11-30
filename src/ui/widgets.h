@@ -21,7 +21,24 @@ bool BeginFieldTable();
 void EndFieldTable();
 void FieldRow(const char* name, const char* type, const std::string& value);
 
-void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, bool revealSelected = false);
+struct ChunkRow
+{
+    const CMChunk* chunk = nullptr;
+    const CMChunk* parent = nullptr;
+    bool open = false;
+};
+
+struct ChunkTree
+{
+    std::vector<ChunkRow> rows;
+    const CMChunk* toggle = nullptr;
+    bool toggleOpen = false;
+    bool reveal = false;
+    bool follow = false;
+};
+
+void KeepItemVisible();
+void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, ChunkTree& tree);
 
 class DebugLog
 {
