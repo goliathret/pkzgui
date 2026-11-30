@@ -15,6 +15,8 @@ enum class Command
     ReplaceTexture,
     ExtractTextureDds,
     ReplaceTextureDds,
+    ExtractTextureBmp,
+    ReplaceTextureBmp,
     ExtractAudio,
     PlayAudio,
     ToggleTheme,

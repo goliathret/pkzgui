@@ -56,6 +56,8 @@ namespace
     constexpr MenuItem kTextureItems[] = {
         {"Extract texture (PNG)...", nullptr, Command::ExtractTexture},
         {"Replace texture (PNG)...", nullptr, Command::ReplaceTexture},
+        {"Extract texture (BMP)...", nullptr, Command::ExtractTextureBmp},
+        {"Replace texture (BMP)...", nullptr, Command::ReplaceTextureBmp},
         {"Extract texture (DDS)...", nullptr, Command::ExtractTextureDds},
         {"Replace texture (DDS)...", nullptr, Command::ReplaceTextureDds},
     };

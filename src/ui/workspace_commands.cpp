@@ -43,6 +43,12 @@ void Workspace::Execute(Command command)
         case Command::ReplaceTexture:
             BeginTextureReplacement(ImageFormat::Png);
             break;
+        case Command::ExtractTextureBmp:
+            ExtractSelectedTexture(ImageFormat::Bmp);
+            break;
+        case Command::ReplaceTextureBmp:
+            BeginTextureReplacement(ImageFormat::Bmp);
+            break;
         case Command::ExtractTextureDds:
             ExtractSelectedTexture(ImageFormat::Dds);
             break;
@@ -76,8 +82,9 @@ void Workspace::UpdateMenus(AppMenu& menu) const
     menu.SetEnabled(Command::Save, ready && hasPackage);
     menu.SetEnabled(Command::SaveAs, ready && hasPackage);
     menu.SetEnabled(Command::FindPackage, ready && hasPackage);
-    menu.SetEnabled(Command::ExtractTexture, textureSelected);
-    menu.SetEnabled(Command::ReplaceTexture, textureSelected);
+    for (Command command : {Command::ExtractTexture, Command::ReplaceTexture, Command::ExtractTextureBmp,
+             Command::ReplaceTextureBmp})
+        menu.SetEnabled(command, textureSelected);
     menu.SetEnabled(Command::ExtractTextureDds, textureSelected);
     menu.SetEnabled(Command::ReplaceTextureDds, textureSelected);
     menu.SetEnabled(Command::ExtractAudio, audioSelected);
