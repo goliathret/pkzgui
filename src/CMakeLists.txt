@@ -58,6 +58,7 @@ add_library(pkzgui_lib STATIC
     platform/platform.cpp
     render/gl.cpp
     texture/texture.cpp
+    texture/texture_layers.cpp
     ui/widgets.cpp
     ui/workspace.cpp
     ui/workspace_commands.cpp)
