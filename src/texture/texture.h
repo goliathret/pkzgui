@@ -6,6 +6,17 @@
 
 constexpr uint32_t kMaxTextureSize = 4096;
 
+enum class ImageFormat
+{
+    Png,
+    Bmp,
+    Dds,
+};
+
+const char* ImageFormatFilter(ImageFormat format);
+const char* ImageFormatExtension(ImageFormat format);
+std::vector<uint8_t> EncodeImage(ImageFormat format, const uint8_t* rgba, uint32_t width, uint32_t height);
+
 CMChunkResourceHeader SelectedTextureHeader(const PackageSession& session);
 RZTexture SelectedTexture(const PackageSession& session);
 BUPng::Image DecodeTextureImage(const std::vector<uint8_t>& file);

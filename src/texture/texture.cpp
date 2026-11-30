@@ -69,6 +69,24 @@ BUPng::Image DecodeTextureImage(const std::vector<uint8_t>& file)
     return BUPng::Decode(file);
 }
 
+const char* ImageFormatFilter(ImageFormat format)
+{
+    return format == ImageFormat::Dds ? "DDS texture" : format == ImageFormat::Bmp ? "BMP image" : "PNG image";
+}
+
+const char* ImageFormatExtension(ImageFormat format)
+{
+    return format == ImageFormat::Dds ? "dds" : format == ImageFormat::Bmp ? "bmp" : "png";
+}
+
+std::vector<uint8_t> EncodeImage(ImageFormat format, const uint8_t* rgba, uint32_t width, uint32_t height)
+{
+    if (format == ImageFormat::Dds)
+        throw std::runtime_error("Encode DDS files from the package texture.");
+    return format == ImageFormat::Bmp ? BUPng::EncodeBmpRGBA8(rgba, width, height)
+                                      : BUPng::EncodeRGBA8(rgba, width, height);
+}
+
 void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& header, const std::string& path)
 {
     const RZTexture texture = RZTexture::Load(package, header);
@@ -79,7 +97,8 @@ void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& heade
     else
     {
         const auto rgba = texture.DecodeLevel0();
-        WriteFile(std::filesystem::u8path(path), BUPng::EncodeRGBA8(rgba.data(), texture.PreviewWidth(), texture.desc.height));
+        const auto format = extension == ".bmp" ? ImageFormat::Bmp : ImageFormat::Png;
+        WriteFile(std::filesystem::u8path(path), EncodeImage(format, rgba.data(), texture.PreviewWidth(), texture.desc.height));
     }
 }
 
