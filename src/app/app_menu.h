@@ -10,6 +10,7 @@ enum class Command
     OpenPackage,
     Save,
     SaveAs,
+    ExtractAll,
     FindPackage,
     ExtractTexture,
     ReplaceTexture,

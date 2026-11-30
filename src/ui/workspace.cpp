@@ -1,5 +1,6 @@
 #include "ui/workspace.h"
 #include "ui/widgets.h"
+#include "platform/platform.h"
 #include <algorithm>
 #include <iterator>
 #include <utility>
@@ -10,6 +11,7 @@ namespace
     const ImVec2 kPanelPadding(8, 8);
     const ImVec2 kInspectorPadding(10, 8);
     constexpr const char* kReplaceTexturePopup = "Replace texture";
+    constexpr const char* kExtractAllPopup = "Extract all";
     constexpr const char* kDiscardChangesPopup = "Open package";
     constexpr const char* kErrorPopup = "Operation failed";
 
@@ -42,7 +44,8 @@ Workspace::Workspace(GLFWwindow* window) : window(window)
 
 void Workspace::Open(const std::string& path)
 {
-    session.BeginLoad(path);
+    if (!IsBusy())
+        session.BeginLoad(path);
 }
 
 void Workspace::Draw()
@@ -76,6 +79,7 @@ void Workspace::Draw()
 
     DrawBusyOverlay();
     DrawReplaceTextureDialog();
+    DrawExtractAllDialog();
     DrawDiscardChangesDialog();
     DrawErrorDialog();
 }
@@ -425,8 +429,81 @@ void Workspace::DrawBusyOverlay()
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::Begin("Loading", nullptr,
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
-    ImGui::TextUnformatted(session.IsLoading() ? "Loading package..." : "Decoding XMA2 with ffmpeg...");
+    if (bulkExport.IsRunning())
+    {
+        const size_t done = bulkExport.Done(), total = std::max<size_t>(1, bulkExport.Total());
+        ImGui::Text("Extracting %zu of %zu", std::min(done + 1, total), total);
+        ImGui::ProgressBar(float(done) / float(total), ImVec2(ImGui::GetFontSize() * 20, 0));
+        ImGui::TextDisabled("%s", bulkExport.Current().c_str());
+        if (ImGui::Button("Cancel"))
+            bulkExport.Cancel();
+    }
+    else
+        ImGui::TextUnformatted(session.IsLoading() ? "Loading package..." : "Decoding XMA2 with ffmpeg...");
     ImGui::End();
+}
+
+void Workspace::DrawExtractAllDialog()
+{
+    if (!extractCounts)
+        return;
+    ImGui::OpenPopup(kExtractAllPopup);
+    if (!ImGui::BeginPopupModal(kExtractAllPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const float column = ImGui::GetFontSize() * 9;
+    auto option = [&](const char* label, size_t count, bool& enabled) {
+        ImGui::BeginDisabled(!count);
+        const std::string text = std::string(label) + " (" + std::to_string(count) + ")";
+        bool checked = enabled && count;
+        if (ImGui::Checkbox(text.c_str(), &checked))
+            enabled = checked;
+        ImGui::EndDisabled();
+        ImGui::SameLine(column);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
+    };
+    option("Textures", extractCounts->textures, extractOptions.textures);
+    int textureFormat = int(extractOptions.textureFormat);
+    if (ImGui::Combo("##Texture format", &textureFormat, "PNG\0BMP\0DDS\0"))
+        extractOptions.textureFormat = ImageFormat(textureFormat);
+    option("Sounds", extractCounts->sounds, extractOptions.sounds);
+    ImGui::TextDisabled("WAV");
+    option("Models", extractCounts->models, extractOptions.models);
+    int modelFormat = extractOptions.modelsAsObj;
+    if (ImGui::Combo("##Model format", &modelFormat, "GLB\0OBJ\0"))
+        extractOptions.modelsAsObj = modelFormat;
+    ImGui::TextDisabled("Files go into textures, sounds and models folders.");
+
+    BulkExportOptions chosen = extractOptions;
+    chosen.textures &= extractCounts->textures > 0;
+    chosen.sounds &= extractCounts->sounds > 0;
+    chosen.models &= extractCounts->models > 0;
+    ImGui::BeginDisabled(!chosen.textures && !chosen.sounds && !chosen.models);
+    const bool start = ImGui::Button("Choose folder...");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool cancelled = ImGui::Button("Cancel");
+    if (start)
+    {
+        try
+        {
+            const auto folder = PickFolder(window);
+            if (!folder.empty())
+            {
+                const size_t count = bulkExport.Start(*session.package, std::filesystem::u8path(folder), chosen);
+                session.status = "Extracting " + std::to_string(count) + " file(s) to " + folder;
+            }
+        }
+        catch (const std::exception& ex)
+        {
+            session.error = ex.what();
+        }
+    }
+    if (start || cancelled)
+    {
+        extractCounts.reset();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void Workspace::DrawReplaceTextureDialog()

@@ -3,6 +3,7 @@
 #include "audio/audio.h"
 #include "hud/hud_preview.h"
 #include "model/model_preview.h"
+#include "package/bulk_export.h"
 #include "package/package_session.h"
 #include "package/package_search.h"
 #include "texture/texture.h"
@@ -52,6 +53,7 @@ private:
 
     void OpenPackage();
     void SavePackage(bool chooseDestination);
+    void BeginExtractAll();
     void ExtractSelectedTexture(ImageFormat format);
     void BeginTextureReplacement(ImageFormat format);
     void ApplyTextureReplacement();
@@ -74,6 +76,7 @@ private:
 
     void DrawBusyOverlay();
     void DrawReplaceTextureDialog();
+    void DrawExtractAllDialog();
     void DrawDiscardChangesDialog();
     void DrawErrorDialog();
 
@@ -102,6 +105,10 @@ private:
     std::optional<CMChunkResourceHeader> resource;
     std::optional<RZAudioSample> audio;
     std::string audioError;
+
+    BulkExport bulkExport;
+    BulkExportOptions extractOptions;
+    std::optional<BulkExportCounts> extractCounts;
 
     std::optional<PendingReplacement> replacement;
     bool confirmDiscard = false;

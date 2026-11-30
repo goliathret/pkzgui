@@ -35,6 +35,9 @@ namespace
         {"Open package...", "Ctrl+O", Command::OpenPackage},
         {"Save", "Ctrl+S", Command::Save},
         {"Save As...", nullptr, Command::SaveAs},
+        kSeparator,
+        {"Extract all...", nullptr, Command::ExtractAll},
+        kSeparator,
         {"Load schema..."},
 #ifndef __APPLE__
         kSeparator,

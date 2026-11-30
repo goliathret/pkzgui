@@ -9,12 +9,12 @@ namespace
 
 bool Workspace::IsBusy() const
 {
-    return session.IsLoading() || player.IsBusy();
+    return session.IsLoading() || player.IsBusy() || bulkExport.IsRunning();
 }
 
 bool Workspace::IsReady() const
 {
-    return !IsBusy() && !replacement && !confirmDiscard && session.error.empty();
+    return !IsBusy() && !replacement && !extractCounts && !confirmDiscard && session.error.empty();
 }
 
 void Workspace::Execute(Command command)
@@ -36,6 +36,9 @@ void Workspace::Execute(Command command)
             break;
         case Command::FindPackage:
             focusSearch = true;
+            break;
+        case Command::ExtractAll:
+            BeginExtractAll();
             break;
         case Command::ExtractTexture:
             ExtractSelectedTexture(ImageFormat::Png);
@@ -81,6 +84,7 @@ void Workspace::UpdateMenus(AppMenu& menu) const
     menu.SetEnabled(Command::OpenPackage, ready);
     menu.SetEnabled(Command::Save, ready && hasPackage);
     menu.SetEnabled(Command::SaveAs, ready && hasPackage);
+    menu.SetEnabled(Command::ExtractAll, ready && hasPackage);
     menu.SetEnabled(Command::FindPackage, ready && hasPackage);
     for (Command command : {Command::ExtractTexture, Command::ReplaceTexture, Command::ExtractTextureBmp,
              Command::ReplaceTextureBmp})
@@ -95,6 +99,14 @@ void Workspace::PollBackgroundWork()
 {
     session.PollLoad();
     player.Poll(session.status, session.error);
+    if (auto result = bulkExport.Poll())
+    {
+        for (const std::string& failure : result->failures)
+            log.Add("Extract all: " + failure);
+        session.status = (result->cancelled ? "Extraction cancelled after " : "Extracted ") +
+            std::to_string(result->written) + " file(s)" +
+            (result->failures.empty() ? "" : ", " + std::to_string(result->failures.size()) + " failed (see Debug log)");
+    }
     LogSessionChanges();
 }
 
@@ -172,6 +184,12 @@ void Workspace::SavePackage(bool chooseDestination)
         destination = PickPackageDestination(window, FileName(session.path));
     if (!destination.empty())
         session.Save(destination);
+}
+
+void Workspace::BeginExtractAll()
+{
+    if (session.package)
+        extractCounts = CountExportable(*session.package);
 }
 
 void Workspace::ExtractSelectedTexture(ImageFormat format)
