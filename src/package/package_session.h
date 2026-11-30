@@ -25,10 +25,12 @@ struct PackageSession
     bool Save(const std::string& destination);
 
     std::optional<CMChunkResourceHeader> SelectedResource() const;
-    void MarkEdited(std::string message);
+    void MarkEdited(std::string message, const CMChunkResourceHeader& resource);
+    uint64_t EditStamp(const CMChunkResourceHeader& resource) const;
 
 private:
     std::vector<uint8_t> savedBytes;
+    std::vector<std::pair<CMChunkResourceHeader, uint64_t>> edits;
     std::future<std::unique_ptr<PackageSession>> pending;
 };
 

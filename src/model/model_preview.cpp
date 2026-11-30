@@ -853,7 +853,7 @@ void ModelPreview::ApplyMaterialFlags(PackageSession& session, size_t index, uin
 
     geometry.materials[index].flags = flags;
 
-    session.MarkEdited("Material flags updated (CELLSHADING / RIM_LIGHTING). Save the package to write to disk.");
+    session.MarkEdited("Material flags updated (CELLSHADING / RIM_LIGHTING). Save the package to write to disk.", *resource);
     Log("Material \"" + geometry.materials[index].name + "\" flags set to 0x" +
         ([&] {
             char buf[16];

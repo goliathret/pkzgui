@@ -125,7 +125,7 @@ void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header
         texture.Reencode(rgba.data(), width, height);
     }
     texture.Store(*session.package);
-    session.MarkEdited("Texture replaced (original format kept). Save the package to write to disk.");
+    session.MarkEdited("Texture replaced (original format kept). Save the package to write to disk.", header);
 }
 
 TexturePreview::~TexturePreview()

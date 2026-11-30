@@ -1,5 +1,6 @@
 #include "package/package_session.h"
 #include "platform/platform.h"
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -67,6 +68,7 @@ bool PackageSession::Load(const std::string& packagePath)
         path = packagePath;
         selected = &package->rootChunks.front();
         dirty = false;
+        edits.clear();
         ++revision;
         error.clear();
         return true;
@@ -114,6 +116,7 @@ void PackageSession::PollLoad()
             status = std::move(result->status);
             selected = &package->rootChunks.front();
             dirty = false;
+            edits.clear();
             ++revision;
         }
         error = std::move(result->error);
@@ -167,10 +170,24 @@ std::optional<CMChunkResourceHeader> PackageSession::SelectedResource() const
     return CMChunkResourceHeader::FindOwner(*package, *selected);
 }
 
-void PackageSession::MarkEdited(std::string message)
+void PackageSession::MarkEdited(std::string message, const CMChunkResourceHeader& resource)
 {
     package->ComputeLengths();
     dirty = true;
     ++revision;
     status = std::move(message);
+    const auto edit = std::find_if(edits.begin(), edits.end(),
+        [&](const auto& entry) { return entry.first.IsSameResource(resource); });
+    if (edit == edits.end())
+        edits.emplace_back(resource, revision);
+    else
+        edit->second = revision;
+}
+
+uint64_t PackageSession::EditStamp(const CMChunkResourceHeader& resource) const
+{
+    for (const auto& [edited, stamp] : edits)
+        if (edited.IsSameResource(resource))
+            return stamp;
+    return 0;
 }
