@@ -962,6 +962,18 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
         for (size_t mi = 0; mi < materials.size() && mi < src.materials.size(); ++mi)
         {
             const auto& state = materials[mi];
+            if (!state.layers.empty())
+            {
+                try
+                {
+                    const auto flat = FlattenLayers(mi);
+                    images.push_back({src.materials[mi].name, BUPng::EncodeRGBA8(flat.rgba.data(), flat.width, flat.height), mi});
+                    continue;
+                }
+                catch (const std::exception&)
+                {
+                }
+            }
             // Prefer a loaded retexture file (already PNG/DDS on disk).
             if (state.useRetexture && !state.retexturePath.empty())
             {
