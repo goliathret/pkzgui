@@ -38,16 +38,16 @@ void Workspace::Execute(Command command)
             focusSearch = true;
             break;
         case Command::ExtractTexture:
-            ExtractSelectedTexture();
+            ExtractSelectedTexture(ImageFormat::Png);
             break;
         case Command::ReplaceTexture:
-            BeginTextureReplacement();
+            BeginTextureReplacement(ImageFormat::Png);
             break;
         case Command::ExtractTextureDds:
-            ExtractSelectedTexture(true);
+            ExtractSelectedTexture(ImageFormat::Dds);
             break;
         case Command::ReplaceTextureDds:
-            BeginTextureReplacement(true);
+            BeginTextureReplacement(ImageFormat::Dds);
             break;
         case Command::ExtractAudio:
             ExtractSelectedAudio();
@@ -167,11 +167,11 @@ void Workspace::SavePackage(bool chooseDestination)
         session.Save(destination);
 }
 
-void Workspace::ExtractSelectedTexture(bool dds)
+void Workspace::ExtractSelectedTexture(ImageFormat format)
 {
     const auto header = SelectedTextureHeader(session);
-    const std::string extension = dds ? "dds" : "png";
-    const auto path = PickSaveFile(window, dds ? "DDS texture" : "PNG image", extension.c_str(),
+    const std::string extension = ImageFormatExtension(format);
+    const auto path = PickSaveFile(window, ImageFormatFilter(format), extension.c_str(),
         SanitizeFileName(header.GetName()) + "." + extension);
     if (path.empty())
         return;
@@ -179,12 +179,13 @@ void Workspace::ExtractSelectedTexture(bool dds)
     session.status = "Extracted " + path;
 }
 
-void Workspace::BeginTextureReplacement(bool dds)
+void Workspace::BeginTextureReplacement(ImageFormat format)
 {
     const RZTexture texture = SelectedTexture(session);
-    const auto path = PickOpenFile(window, dds ? "DDS texture" : "PNG image", dds ? "dds" : "png");
+    const auto path = PickOpenFile(window, ImageFormatFilter(format), ImageFormatExtension(format));
     if (!path.empty())
-        replacement = PendingReplacement{path, int(texture.PreviewWidth()), int(texture.desc.height), dds};
+        replacement = PendingReplacement{
+            path, int(texture.PreviewWidth()), int(texture.desc.height), format == ImageFormat::Dds};
 }
 
 void Workspace::ApplyTextureReplacement()

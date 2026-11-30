@@ -52,8 +52,8 @@ private:
 
     void OpenPackage();
     void SavePackage(bool chooseDestination);
-    void ExtractSelectedTexture(bool dds = false);
-    void BeginTextureReplacement(bool dds = false);
+    void ExtractSelectedTexture(ImageFormat format);
+    void BeginTextureReplacement(ImageFormat format);
     void ApplyTextureReplacement();
     void ExtractSelectedAudio();
     void PlaySelectedAudio();
