@@ -970,22 +970,8 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
             }
             if (!state.packageTexture)
                 continue;
-            try
-            {
-                const RZTexture texture = RZTexture::Load(*shown.package, *state.packageTexture);
-                if (!texture.desc.Is2D())
-                    continue;
-                const auto rgba = texture.DecodeLevel0();
-                GlbTextureImage img;
-                img.name = src.materials[mi].name;
-                img.materialIndex = mi;
-                img.pngBytes = BUPng::EncodeRGBA8(rgba.data(), texture.PreviewWidth(), texture.desc.height);
-                images.push_back(std::move(img));
-            }
-            catch (...)
-            {
-                // Skip missing/unsupported textures; mesh still exports.
-            }
+            if (auto image = LoadGlbTexture(*shown.package, *state.packageTexture, src.materials[mi].name, mi))
+                images.push_back(std::move(*image));
         }
     }
 

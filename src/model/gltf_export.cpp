@@ -1,5 +1,6 @@
 #include "model/gltf_export.h"
 #include "platform/platform.h"
+#include "BaseUtils/BUPng.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -773,4 +774,22 @@ void ExportGeometryGlb(const std::string& path,
     root << '}';
 
     WriteGlb(path, root.str(), b.bin.bytes);
+}
+
+std::optional<GlbTextureImage> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,
+    const std::string& name, size_t materialIndex)
+{
+    try
+    {
+        const RZTexture decoded = RZTexture::Load(package, texture);
+        if (!decoded.desc.Is2D())
+            return std::nullopt;
+        const auto rgba = decoded.DecodeLevel0();
+        return GlbTextureImage{name, BUPng::EncodeRGBA8(rgba.data(), decoded.PreviewWidth(), decoded.desc.height),
+            materialIndex};
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
 }

@@ -3,6 +3,8 @@
 #include "Resource/RZHierarchy.h"
 #include "Resource/RZHAnim.h"
 #include "Resource/RZGeometrySkin.h"
+#include "Resource/RZTexture.h"
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +15,9 @@ struct GlbTextureImage
     std::vector<uint8_t> pngBytes;
     size_t materialIndex = 0;
 };
+
+std::optional<GlbTextureImage> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,
+    const std::string& name, size_t materialIndex);
 
 void ExportGeometryGlb(const std::string& path,
     const RZGeometry& geometry,
