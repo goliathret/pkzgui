@@ -12,7 +12,6 @@ namespace
     constexpr float kOverlayPadding = 8.0f;
     constexpr const char* kViewControlsPopup = "Model view controls";
     constexpr const char* kAdjustmentsPopup = "Model adjustments";
-    constexpr const char* kPngFilter = "PNG image";
 
     std::string JsonString(const std::string& text)
     {
@@ -294,7 +293,7 @@ void ModelPreview::DrawTextureSummary(size_t index)
     {
         ImGui::TextDisabled("No package texture");
         ImGui::SetItemTooltip(info.textureCRC
-            ? "The referenced texture is not in this package. A PNG or DDS can still be previewed."
+            ? "The referenced texture is not in this package. A PNG, BMP or DDS can still be previewed."
             : "This material has no base-color texture.");
     }
     if (!material.retexturePath.empty())
@@ -363,14 +362,20 @@ void ModelPreview::DrawRetextureActions(PackageSession& session, GLFWwindow* win
     const MaterialState& material = materials[index];
 
     ImGui::BeginDisabled(!material.packageTexture);
-    const bool extractPng = ImGui::Button("Extract package PNG...", fullWidth);
-    const bool extractDds = ImGui::Button("Extract package DDS...", fullWidth);
-    ImGui::EndDisabled();
-    if (extractPng || extractDds)
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Extract");
+    const float buttonWidth = std::max(1.0f,
+        (ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Extract").x - ImGui::GetStyle().ItemSpacing.x * 3) / 3);
+    for (ImageFormat format : {ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Dds})
     {
+        const std::string extension = ImageFormatExtension(format);
+        ImGui::SameLine();
+        std::string label = extension;
+        std::transform(label.begin(), label.end(), label.begin(), [](unsigned char c) { return std::toupper(c); });
+        if (!ImGui::Button((label + "...").c_str(), ImVec2(buttonWidth, 0)))
+            continue;
         const auto& header = *material.packageTexture;
-        const std::string extension = extractDds ? "dds" : "png";
-        const auto path = PickSaveFile(window, extractDds ? "DDS texture" : kPngFilter, extension.c_str(),
+        const auto path = PickSaveFile(window, ImageFormatFilter(format), extension.c_str(),
             SanitizeFileName(header.GetName()) + "." + extension);
         if (!path.empty())
         {
@@ -378,10 +383,11 @@ void ModelPreview::DrawRetextureActions(PackageSession& session, GLFWwindow* win
             Log("Package texture extracted: " + path);
         }
     }
+    ImGui::EndDisabled();
 
-    if (ImGui::Button("Load retexture PNG / DDS...", fullWidth))
+    if (ImGui::Button("Load retexture PNG / BMP / DDS...", fullWidth))
     {
-        const auto path = PickOpenFile(window, "PNG or DDS image", "png,dds");
+        const auto path = PickOpenFile(window, "Image", "png,bmp,dds");
         if (!path.empty())
             LoadRetexture(index, path);
     }

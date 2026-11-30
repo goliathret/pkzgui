@@ -731,7 +731,7 @@ void ModelPreview::UsePackageTexture(size_t index)
 void ModelPreview::UseRetexture(size_t index)
 {
     if (index >= materials.size() || !materials[index].retexture.id)
-        throw std::runtime_error("Load a PNG or DDS retexture first.");
+        throw std::runtime_error("Load a retexture image first.");
     materials[index].useRetexture = true;
     Log("Using retexture for " + geometry.materials[index].name + ".");
     SetTextured(true);
@@ -752,7 +752,7 @@ void ModelPreview::ApplyRetexture(PackageSession& session, size_t index)
         throw std::runtime_error("Select a material with a texture in this package first.");
     const MaterialState& material = materials[index];
     if (material.retexturePath.empty())
-        throw std::runtime_error("Load a PNG or DDS retexture first.");
+        throw std::runtime_error("Load a retexture image first.");
     const auto bytes = ReadFile(std::filesystem::u8path(material.retexturePath));
     if (BUCRC().GenerateRaw(bytes.data(), bytes.size()) != material.retextureCRC)
         throw std::runtime_error("Retexture changed on disk. Reload it to preview it before applying.");
