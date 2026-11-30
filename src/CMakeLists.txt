@@ -51,6 +51,7 @@ add_library(pkzgui_lib STATIC
     model/model_renderer.cpp
     model/orbit_camera.cpp
     model/skin_view.cpp
+    package/bulk_export.cpp
     package/package_search.cpp
     package/package_session.cpp
     package/package_sort.cpp
