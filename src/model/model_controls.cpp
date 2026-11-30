@@ -113,6 +113,8 @@ bool ModelPreview::DrawOverlay(const ImVec2& origin, const ImVec2& area)
     const ImVec2 size(std::min(area.x - kOverlayPadding * 2, fontSize * (collapsed ? 10 : 18)),
         std::min(area.y - kOverlayPadding * 2, (ImGui::GetFrameHeight() + 3) * rows + kOverlayPadding * 2));
     const ImVec2 position(origin.x + area.x - size.x - kOverlayPadding, origin.y + area.y - size.y - kOverlayPadding);
+    hudLeft = position.x;
+    hudTop = position.y;
 
     ImVec4 background = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
     background.w = 0.95f;

@@ -250,7 +250,7 @@ void Workspace::DrawResourcePanel()
     if (texturePreview.IsActive())
         texturePreview.Draw();
     else if (modelPreview.IsActive())
-        modelPreview.Draw();
+        modelPreview.Draw(&session, window);
     else if (hudPreview.IsActive())
         hudPreview.Draw();
     else if (audio)

@@ -26,7 +26,7 @@ public:
 
     void Update(const PackageSession& session);
     void Clear();
-    void Draw();
+    void Draw(PackageSession* session = nullptr, GLFWwindow* window = nullptr);
     void DrawActions(PackageSession& session, GLFWwindow* window);
     void DrawFields() const;
     std::vector<std::string> TakeLogMessages();
@@ -117,6 +117,10 @@ private:
     bool DrawOverlay(const ImVec2& origin, const ImVec2& size);
     void DrawOverlayControls(bool collapsed, bool insidePopup);
     void DrawMaterialCombo(const char* id);
+    bool DrawLayersPanel(const ImVec2& origin, const ImVec2& area, PackageSession* session, GLFWwindow* window);
+    void DrawLayerList(size_t index);
+    void DrawLayerProperties(size_t index);
+    void DrawLayerActions(size_t index, PackageSession* session, GLFWwindow* window);
     void DrawTextureSummary(size_t index);
     void DrawMaterialFlags(PackageSession& session, size_t index);
     void DrawRetextureActions(PackageSession& session, GLFWwindow* window, size_t index);
@@ -188,7 +192,10 @@ private:
     bool textured = true; // SHOW TEXTURES BY DEFAULT!! this was driving me crazy :(
     bool twoSided = true;
     bool overlayCollapsed = false;
+    bool layersOpen = false;
     int selectedLayer = -1;
+    float hudLeft = 0;
+    float hudTop = 0;
     bool renderDirty = true;
     std::vector<std::string> logMessages;
 };

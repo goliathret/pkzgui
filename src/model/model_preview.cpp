@@ -584,7 +584,7 @@ void ModelPreview::Clear()
     renderDirty = true;
 }
 
-void ModelPreview::Draw()
+void ModelPreview::Draw(PackageSession* session, GLFWwindow* window)
 {
     ImGui::TextWrapped("%s", name.c_str());
     if (!error.empty())
@@ -615,7 +615,10 @@ void ModelPreview::Draw()
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     drawList->ChannelsSplit(2);
     drawList->ChannelsSetCurrent(1);
-    const bool overlayHasInput = DrawOverlay(origin, available);
+    hudLeft = origin.x + available.x;
+    hudTop = origin.y + available.y;
+    bool overlayHasInput = DrawOverlay(origin, available);
+    overlayHasInput |= DrawLayersPanel(origin, available, session, window);
     if (frameOnDraw)
         FrameCamera();
     ImGui::SetCursorScreenPos(origin);
