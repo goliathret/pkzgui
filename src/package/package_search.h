@@ -1,5 +1,6 @@
 #pragma once
 #include "Package/PKPackage.h"
+#include "package/package_sort.h"
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@ public:
 
     void Build(const PKPackage* package);
     void Filter(const std::string& query);
+    void Sort(const ChunkSorter& sorter);
     size_t Count() const { return matches.size(); }
     const Entry& Result(size_t index) const { return entries.at(matches.at(index)); }
 

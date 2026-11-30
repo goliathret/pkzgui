@@ -96,3 +96,13 @@ void PackageSearch::Filter(const std::string& query)
             matches.push_back(i);
     }
 }
+
+void PackageSearch::Sort(const ChunkSorter& sorter)
+{
+    std::sort(matches.begin(), matches.end());
+    if (sorter.key == SortKey::Package && sorter.descending)
+        std::reverse(matches.begin(), matches.end());
+    else
+        std::stable_sort(matches.begin(), matches.end(),
+            [&](size_t a, size_t b) { return sorter.Before(entries[a].chunk, entries[b].chunk); });
+}
