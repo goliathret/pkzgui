@@ -135,6 +135,8 @@ void Workspace::DrawChunkPanel()
         packageSearch.Filter(searchText);
     if (changed || rebuilt || resorted)
         packageSearch.Sort(sorter);
+    if (changed && !searchText[0])
+        revealSelection = true;
     if (searchText[0])
     {
         ImGui::TextDisabled("%zu matches", packageSearch.Count());
