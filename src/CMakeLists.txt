@@ -53,6 +53,7 @@ add_library(pkzgui_lib STATIC
     model/skin_view.cpp
     package/package_search.cpp
     package/package_session.cpp
+    package/package_sort.cpp
     platform/platform.cpp
     render/gl.cpp
     texture/texture.cpp
