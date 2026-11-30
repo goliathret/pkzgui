@@ -862,7 +862,7 @@ void ModelPreview::ApplyMaterialFlags(PackageSession& session, size_t index, uin
             })());
 }
 
-void ModelPreview::ExportGeometryObj(const std::string& path) const
+void ExportGeometryObj(const RZGeometry& geometry, const std::string& name, const std::string& path)
 {
     if (geometry.meshes.empty())
         throw std::runtime_error("No meshes to export.");
@@ -932,6 +932,11 @@ void ModelPreview::ExportGeometryObj(const std::string& path) const
 
     const std::string text = out.str();
     WriteFile(std::filesystem::u8path(path), std::vector<uint8_t>(text.begin(), text.end()));
+}
+
+void ModelPreview::ExportGeometryObj(const std::string& path) const
+{
+    ::ExportGeometryObj(geometry, name, path);
 }
 
 void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimation) const

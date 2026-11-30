@@ -176,3 +176,4 @@ private:
 };
 
 void ExportMaterialShaders(const CMChunkMaterialInfo& material, const std::string& path);
+void ExportGeometryObj(const RZGeometry& geometry, const std::string& name, const std::string& path);
