@@ -47,6 +47,7 @@ add_library(pkzgui_lib STATIC
     hud/hud_preview.cpp
     model/gltf_export.cpp
     model/model_controls.cpp
+    model/model_layers.cpp
     model/model_preview.cpp
     model/model_renderer.cpp
     model/orbit_camera.cpp

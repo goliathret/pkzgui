@@ -4,6 +4,7 @@
 #include "animation/animation_placement.h"
 #include "Resource/RZGeometrySkin.h"
 #include "package/package_session.h"
+#include "texture/texture_layers.h"
 #include "Resource/RZGeometry.h"
 #include "Resource/RZEnvironment.h"
 #include <cstdint>
@@ -42,6 +43,15 @@ public:
     void ClearRetexture(size_t material);
     void ApplyRetexture(PackageSession& session, size_t material);
     void ApplyMaterialFlags(PackageSession& session, size_t material, uint32_t flags);
+    void AddLayer(size_t material, TextureLayer layer);
+    void AddImageLayer(size_t material, const std::string& path);
+    void RemoveLayer(size_t material, size_t layer);
+    void MoveLayer(size_t material, size_t layer, int direction);
+    void LayersChanged(size_t material);
+    const std::vector<TextureLayer>& Layers(size_t material) const { return materials.at(material).layers; }
+    BUPng::Image FlattenLayers(size_t material) const;
+    void ExportLayers(size_t material, const std::string& path) const;
+    void ApplyLayers(PackageSession& session, size_t material);
     void ExportGeometryObj(const std::string& path) const;
     void ExportGeometryGlb(const std::string& path, bool includeAnimation = true) const;
     size_t AnimationRigCount() const { return animationRigs.size(); }
@@ -87,6 +97,10 @@ private:
         uint32_t retextureCRC = 0;
         bool useRetexture = false;
         bool alphaCutout = false;
+        std::vector<TextureLayer> layers;
+        BUPng::Image layerBase;
+        ModelRenderer::Texture composite;
+        bool compositeDirty = true;
     };
 
     void Load(const PKPackage& package, const CMChunkResourceHeader& resource);
@@ -96,6 +110,9 @@ private:
     void RenderFrame(int width, int height);
     std::vector<ModelRenderer::MeshStyle> MeshStyles();
     unsigned int MaterialTexture(size_t index);
+    unsigned int LayeredTexture(size_t index);
+    BUPng::Image LayerBase(size_t index) const;
+    void InvalidateLayerBase(size_t index);
 
     bool DrawOverlay(const ImVec2& origin, const ImVec2& size);
     void DrawOverlayControls(bool collapsed, bool insidePopup);
@@ -171,6 +188,7 @@ private:
     bool textured = true; // SHOW TEXTURES BY DEFAULT!! this was driving me crazy :(
     bool twoSided = true;
     bool overlayCollapsed = false;
+    int selectedLayer = -1;
     bool renderDirty = true;
     std::vector<std::string> logMessages;
 };

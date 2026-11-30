@@ -546,6 +546,7 @@ void ModelPreview::Clear()
     {
         renderer.DeleteTexture(material.texture);
         renderer.DeleteTexture(material.retexture);
+        renderer.DeleteTexture(material.composite);
     }
     renderer.Release();
     materials.clear();
@@ -715,6 +716,7 @@ void ModelPreview::LoadRetexture(size_t index, const std::string& path)
     material.retexturePath = path;
     material.retextureCRC = BUCRC().GenerateRaw(bytes.data(), bytes.size());
     material.useRetexture = true;
+    InvalidateLayerBase(index);
     Log("Texture preview for " + geometry.materials[index].name + ": " + path + " (package unchanged).");
     SetTextured(true);
 }
@@ -724,6 +726,7 @@ void ModelPreview::UsePackageTexture(size_t index)
     if (index >= materials.size())
         return;
     materials[index].useRetexture = false;
+    InvalidateLayerBase(index);
     Log("Using package texture for " + geometry.materials[index].name + ".");
     SetTextured(true);
 }
@@ -733,6 +736,7 @@ void ModelPreview::UseRetexture(size_t index)
     if (index >= materials.size() || !materials[index].retexture.id)
         throw std::runtime_error("Load a retexture image first.");
     materials[index].useRetexture = true;
+    InvalidateLayerBase(index);
     Log("Using retexture for " + geometry.materials[index].name + ".");
     SetTextured(true);
 }
@@ -1120,6 +1124,9 @@ unsigned int ModelPreview::MaterialTexture(size_t index)
     if (index >= materials.size())
         return 0;
     MaterialState& material = materials[index];
+    if (!material.layers.empty())
+        if (const unsigned int layered = LayeredTexture(index))
+            return layered;
     if (material.useRetexture && material.retexture.id)
         return material.retexture.id;
     if (material.textureRequested)
