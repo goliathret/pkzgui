@@ -32,7 +32,7 @@ private:
         float chunksWidth = 280.0f;
         float inspectorWidth = 340.0f;
         float logHeight = 200.0f;
-        float modelActionsHeight = 280.0f;
+        float lowerInspectorHeight = 300.0f;
     };
 
     struct PendingReplacement
@@ -68,8 +68,9 @@ private:
     void DrawResourcePanel();
     void DrawLogPanel();
     void DrawInspectorColumn(float height);
+    void DrawInspectorTitle();
     void DrawFields();
-    void DrawModelActionsPanel();
+    void DrawPropertiesPanel();
     void DrawTextureReferencesPanel();
     void NavigateTextureReference();
     void DrawStatusBar(float height);

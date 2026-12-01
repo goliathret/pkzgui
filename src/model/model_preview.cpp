@@ -538,6 +538,7 @@ void ModelPreview::SelectMaterial(size_t material)
     if (material >= materials.size())
         throw std::runtime_error("Material link is out of range.");
     selectedMaterial = int(material);
+    selectedLayer = -1;
 }
 
 void ModelPreview::LoadHierarchy(const PKPackage& package, const CMChunkResourceHeader& resource)
@@ -605,7 +606,7 @@ void ModelPreview::Clear()
     renderDirty = true;
 }
 
-void ModelPreview::Draw(PackageSession* session, GLFWwindow* window)
+void ModelPreview::Draw()
 {
     ImGui::TextWrapped("%s", name.c_str());
     if (!error.empty())
@@ -636,10 +637,7 @@ void ModelPreview::Draw(PackageSession* session, GLFWwindow* window)
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     drawList->ChannelsSplit(2);
     drawList->ChannelsSetCurrent(1);
-    hudLeft = origin.x + available.x;
-    hudTop = origin.y + available.y;
-    bool overlayHasInput = DrawOverlay(origin, available);
-    overlayHasInput |= DrawLayersPanel(origin, available, session, window);
+    const bool overlayHasInput = DrawOverlay(origin, available);
     if (frameOnDraw)
         FrameCamera();
     ImGui::SetCursorScreenPos(origin);
@@ -682,38 +680,6 @@ void ModelPreview::Draw(PackageSession* session, GLFWwindow* window)
     }
 
     drawList->ChannelsMerge();
-}
-
-void ModelPreview::DrawFields() const
-{
-    if (!active || !error.empty())
-        return;
-    if (isHierarchy)
-    {
-        FieldRow("Hierarchy", name);
-        FieldRow("bones", std::to_string(boneCount));
-        return;
-    }
-    FieldRow(environment ? "Environment part" : "Model", name);
-    if (environment)
-    {
-        FieldRow("parts", std::to_string(environment->parts.size()));
-        FieldRow("placed instances", std::to_string(environment->instanceCount));
-        FieldRow("preview space",
-                 environment->parts[environmentPart].localSpace ? "Object local space"
-                                                                : "Baked world geometry");
-    }
-    FieldRow("meshes", std::to_string(geometry.meshes.size()));
-    FieldRow("vertices", std::to_string(vertexCount));
-    FieldRow("triangles", std::to_string(triangleCount));
-    if (skinSummary)
-    {
-        FieldRow("skin", std::to_string(skinSummary->weighted) + " of " + std::to_string(skinSummary->vertices) +
-                                 " vertices weighted, up to " + std::to_string(skinSummary->maxInfluences) +
-                                 " bones each");
-        FieldRow("rig", animationSkeleton ? animationSkeleton->name : "none selected");
-        FieldRow("glTF export", GlbExportSummary());
-    }
 }
 
 std::vector<std::string> ModelPreview::TakeLogMessages()

@@ -250,7 +250,7 @@ void Workspace::DrawResourcePanel()
     if (texturePreview.IsActive())
         texturePreview.Draw();
     else if (modelPreview.IsActive())
-        modelPreview.Draw(&session, window);
+        modelPreview.Draw();
     else if (hudPreview.IsActive())
         hudPreview.Draw();
     else if (audio)
@@ -274,27 +274,49 @@ void Workspace::DrawInspectorColumn(float height)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, kInspectorPadding);
     ImGui::BeginChild("Inspector column", ImVec2(0, height));
     const float top = ImGui::GetCursorPosY();
-    const bool showModelActions = modelPreview.IsActive();
-    const bool showTextureReferences = resource && resource->GetResourceType() == kCMResourceType_Texture;
-    const bool showDetails = showModelActions || showTextureReferences;
-    panes.modelActionsHeight = std::clamp(panes.modelActionsHeight, 100.0f, std::max(100.0f, height - 120.0f));
-    const float fieldsHeight =
-        showDetails ? std::max(1.0f, height - panes.modelActionsHeight - kGap) : height;
+    const bool model = modelPreview.IsActive();
+    const bool texture = resource && resource->GetResourceType() == kCMResourceType_Texture;
+    const bool lower = model || texture;
+    panes.lowerInspectorHeight = std::clamp(panes.lowerInspectorHeight, 100.0f, std::max(100.0f, height - 140.0f));
+    const float upperHeight = lower ? std::max(1.0f, height - panes.lowerInspectorHeight - kGap) : height;
 
-    BeginPanel("Fields", ImVec2(0, fieldsHeight));
+    BeginPanel("Inspector", ImVec2(0, upperHeight), ImGuiWindowFlags_NoScrollbar);
     ImGui::BeginDisabled(IsBusy());
-    DrawFields();
+    DrawInspectorTitle();
+    if (model && ImGui::BeginTabBar("Inspector tabs"))
+    {
+        if (ImGui::BeginTabItem("Fields"))
+        {
+            ImGui::BeginChild("Fields tab");
+            DrawFields();
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Layers"))
+        {
+            ImGui::Spacing();
+            modelPreview.DrawLayers(session, window);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+    else if (!model)
+    {
+        ImGui::BeginChild("Fields tab");
+        DrawFields();
+        ImGui::EndChild();
+    }
     ImGui::EndDisabled();
     ImGui::EndChild();
 
-    if (showDetails)
+    if (lower)
     {
-        ImGui::SetCursorPosY(top + fieldsHeight);
-        Splitter("Model exports splitter", ImVec2(ImGui::GetContentRegionAvail().x, kGap), SplitAxis::Vertical,
-            panes.modelActionsHeight, -1.0f);
-        ImGui::SetCursorPosY(top + fieldsHeight + kGap);
-        if (showModelActions)
-            DrawModelActionsPanel();
+        ImGui::SetCursorPosY(top + upperHeight);
+        Splitter("Inspector splitter", ImVec2(ImGui::GetContentRegionAvail().x, kGap), SplitAxis::Vertical,
+            panes.lowerInspectorHeight, -1.0f);
+        ImGui::SetCursorPosY(top + upperHeight + kGap);
+        if (model)
+            DrawPropertiesPanel();
         else
             DrawTextureReferencesPanel();
     }
@@ -302,43 +324,67 @@ void Workspace::DrawInspectorColumn(float height)
     ImGui::PopStyleVar();
 }
 
-void Workspace::DrawFields()
+void Workspace::DrawInspectorTitle()
 {
-    ImGui::TextUnformatted("Fields");
+    if (!session.selected)
+    {
+        PanelTitle("Inspector");
+        return;
+    }
+    const std::string title = resource ? resource->GetName() : ToString(session.selected->GetIDToEnum());
+    ImGui::TextUnformatted(title.c_str());
+    ImGui::SetItemTooltip("%s", title.c_str());
     if (resource)
     {
-        const std::string name = resource->GetName();
-        ImGui::TextUnformatted(name.c_str());
-        ImGui::SetItemTooltip("%s", name.c_str());
+        std::string type = resource->GetResourceTypeName();
+        if (type.rfind("kCMResourceType_", 0) == 0)
+            type.erase(0, 16);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", type.c_str());
     }
-    else if (session.selected)
-        ImGui::TextUnformatted(ToString(session.selected->GetIDToEnum()).c_str());
     ImGui::Separator();
-
-    if (!BeginFieldTable("Fields"))
-        return;
-    if (session.selected)
-    {
-        DrawChunkFields(*session.selected);
-        if (resource)
-            DrawResourceFields(*resource);
-        texturePreview.DrawFields();
-        modelPreview.DrawFields();
-        hudPreview.DrawFields();
-        if (audio)
-            DrawAudioFields(*audio);
-        if (!audioError.empty())
-            FieldRow("error", audioError);
-    }
-    EndFieldTable();
 }
 
-void Workspace::DrawModelActionsPanel()
+void Workspace::DrawFields()
 {
-    BeginPanel("Model exports", ImVec2(0, panes.modelActionsHeight));
+    if (!session.selected)
+    {
+        ImGui::TextDisabled("Open a package and select a chunk.");
+        return;
+    }
+    const auto section = [](const char* label, bool open, auto&& rows) {
+        if (InspectorSection(label, open) && BeginFieldTable(label))
+        {
+            rows();
+            EndFieldTable();
+        }
+    };
+    if (texturePreview.IsActive())
+        section("Texture", true, [&] { texturePreview.DrawFields(); });
+    if (modelPreview.IsActive())
+        section(modelPreview.Error().empty() ? "Model" : "Model (failed to load)", true,
+            [&] { modelPreview.DrawFields(); });
+    if (hudPreview.IsActive())
+        section("HUD", true, [&] { hudPreview.DrawFields(); });
+    if (audio || !audioError.empty())
+        section("Audio", true, [&] {
+            if (audio)
+                DrawAudioFields(*audio);
+            if (!audioError.empty())
+                FieldRow("error", audioError);
+        });
+    if (resource)
+        section("Resource header", true, [&] { DrawResourceFields(*resource); });
+    section("Chunk", !resource, [&] { DrawChunkFields(*session.selected); });
+}
+
+void Workspace::DrawPropertiesPanel()
+{
+    BeginPanel("Properties", ImVec2(0, panes.lowerInspectorHeight));
+    PanelTitle("Properties");
     ImGui::BeginDisabled(IsBusy());
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8, 4));
-    modelPreview.DrawActions(session, window);
+    modelPreview.DrawProperties(session, window);
     ImGui::PopStyleVar();
     ImGui::EndDisabled();
     ImGui::EndChild();
@@ -346,7 +392,7 @@ void Workspace::DrawModelActionsPanel()
 
 void Workspace::DrawTextureReferencesPanel()
 {
-    BeginPanel("Texture references", ImVec2(0, panes.modelActionsHeight));
+    BeginPanel("Texture references", ImVec2(0, panes.lowerInspectorHeight));
     PanelTitle("Referenced by");
     ImGui::BeginDisabled(IsBusy());
     const SelectionKey key{session.package.get(), nullptr, session.revision};

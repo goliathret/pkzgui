@@ -26,9 +26,13 @@ public:
 
     void Update(const PackageSession& session);
     void Clear();
-    void Draw(PackageSession* session = nullptr, GLFWwindow* window = nullptr);
-    void DrawActions(PackageSession& session, GLFWwindow* window);
+    // The 3D view with its overlay controls.
+    void Draw();
+    // Inspector pieces: model rows for the Fields tab, the material / texture layer stack for the Layers tab, and
+    // the Properties panel for whatever the stack has selected.
     void DrawFields() const;
+    void DrawLayers(PackageSession& session, GLFWwindow* window);
+    void DrawProperties(PackageSession& session, GLFWwindow* window);
     std::vector<std::string> TakeLogMessages();
 
     void SetTextured(bool enabled);
@@ -130,15 +134,20 @@ private:
     bool DrawOverlay(const ImVec2& origin, const ImVec2& size);
     void DrawOverlayControls(bool collapsed, bool insidePopup);
     void DrawMaterialCombo(const char* id);
-    bool DrawLayersPanel(const ImVec2& origin, const ImVec2& area, PackageSession* session, GLFWwindow* window);
-    void DrawLayerList(size_t index);
-    void DrawLayerProperties(size_t index);
-    void DrawLayerActions(size_t index, PackageSession* session, GLFWwindow* window);
-    void DrawTextureSummary(size_t index);
-    void DrawMaterialFlags(PackageSession& session, size_t index);
-    void DrawRetextureActions(PackageSession& session, GLFWwindow* window, size_t index);
-    void DrawGeometryIO(PackageSession& session, GLFWwindow* window);
-    void DrawShaderExport(GLFWwindow* window, size_t index);
+
+    // model_inspector.cpp
+    bool MaterialListed(size_t material) const;
+    std::string TextureLabel(size_t material) const;
+    void SelectLayer(size_t material, int layer);
+    void DrawMaterialStack(PackageSession& session, size_t material);
+    void DrawVisibilityToggle(PackageSession& session, size_t material);
+    void DrawLayerToolbar(GLFWwindow* window);
+    void DrawMaterialProperties(PackageSession& session, GLFWwindow* window, size_t material);
+    void DrawTextureTools(PackageSession& session, GLFWwindow* window, size_t material);
+    void DrawMaterialFlags(PackageSession& session, size_t material);
+    void DrawLayerProperties(PackageSession& session, GLFWwindow* window, size_t material);
+    void DrawFlattenActions(PackageSession& session, GLFWwindow* window, size_t material);
+    void DrawGeometryIO(GLFWwindow* window);
     void Log(std::string message);
     void InitializeAnimations(const PKPackage& package, const CMChunkResourceHeader& resource);
     void ApplyAnimation();
@@ -209,10 +218,7 @@ private:
     bool overlayCollapsed = false;
     // Materials the game keeps invisible until it animates them stay out of textured view.
     bool showInvisibleMaterials = false;
-    bool layersOpen = false;
     int selectedLayer = -1;
-    float hudLeft = 0;
-    float hudTop = 0;
     bool renderDirty = true;
     std::vector<std::string> logMessages;
 };
