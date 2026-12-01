@@ -299,6 +299,42 @@ namespace
         std::puts("PASS: material CRCs, declarations, UV sets, packed normals, missing samplers and truncated shaders");
     }
 
+    void HideMaterialTests()
+    {
+        auto session = TexturedFixture();
+        auto& materials = session.package->rootChunks[0].children.back();
+        materials.AddChild(materials.children[0]);
+        const auto original = session.package->Serialize();
+        ModelPreview preview;
+        preview.Update(session);
+        Check(preview.Error().empty() && preview.TriangleCount() == 1 && preview.MaterialMeshCount(0) == 1 &&
+                  preview.MaterialMeshCount(1) == 0 && !preview.MaterialHidden(0),
+              "Fixture model with an unused material did not load");
+
+        preview.SetMaterialHidden(session, 0, true);
+        preview.Update(session);
+        Check(preview.Error().empty() && session.dirty && preview.TriangleCount() == 0 && preview.VertexCount() == 3 &&
+                  preview.MaterialHidden(0) && preview.CanShowMaterial(0),
+              "Hiding a material did not leave a loadable model without its triangles");
+        Check(Throws([&] { preview.SetMaterialHidden(session, 1, true); }), "A material no mesh uses was hidden");
+
+        PackageSession reopened;
+        reopened.package = std::make_unique<PKPackage>(*session.package);
+        reopened.selected = &reopened.package->rootChunks[0];
+        ModelPreview other;
+        other.Update(reopened);
+        Check(other.MaterialHidden(0) && !other.CanShowMaterial(0) &&
+                  Throws([&] { other.SetMaterialHidden(reopened, 0, false); }),
+              "A material hidden in another package could be shown without its original triangles");
+
+        preview.SetMaterialHidden(session, 0, false);
+        preview.Update(session);
+        session.package->ComputeLengths();
+        Check(preview.TriangleCount() == 1 && !preview.MaterialHidden(0) && session.package->Serialize() == original,
+              "Showing a hidden material did not restore the package");
+        std::puts("PASS: hiding a material keeps the model loadable, refuses unused materials and restores in session");
+    }
+
     void ReferenceTests()
     {
         auto inlineModel = Geometry("same name");
@@ -1004,6 +1040,7 @@ int main(int argc, char**)
         MaterialTests();
         EnvironmentTests();
         ReferenceTests();
+        HideMaterialTests();
         return 0;
     }
     catch (const std::exception& ex)

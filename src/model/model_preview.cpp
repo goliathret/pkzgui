@@ -403,6 +403,9 @@ void ModelPreview::Update(const PackageSession& session)
     const SelectionKey key = SelectionKey::Of(session);
     if (key == shown)
         return;
+    hiddenEdits.erase(std::remove_if(hiddenEdits.begin(), hiddenEdits.end(),
+                          [&](const HiddenMaterialEdit& edit) { return edit.package != key.package; }),
+        hiddenEdits.end());
     const bool sameModel = key.SameChunk(shown);
     const int previousMaterial = selectedMaterial;
     const size_t previousPart = environmentPart;
@@ -425,6 +428,8 @@ void ModelPreview::Update(const PackageSession& session)
             return;
         active = true;
         name = resource->GetName();
+        if (type == kCMResourceType_Geometry)
+            shownGeometry = *resource;
         if (type == kCMResourceType_Hierarchy)
         {
             LoadHierarchy(*key.package, *resource);
@@ -578,6 +583,7 @@ void ModelPreview::Clear()
     selectedBone = -1;
     vertexColorsDirty = true;
     shown = {};
+    shownGeometry.reset();
     environment.reset();
     environmentPart = 0;
     active = false;
@@ -873,6 +879,58 @@ void ModelPreview::ApplyMaterialFlags(PackageSession& session, size_t index, uin
             std::snprintf(buf, sizeof(buf), "%08X", flags);
             return std::string(buf);
             })());
+}
+
+size_t ModelPreview::MaterialMeshCount(size_t material) const
+{
+    return size_t(std::count_if(geometry.meshes.begin(), geometry.meshes.end(),
+        [&](const RZGeometry::Mesh& mesh) { return mesh.material == material; }));
+}
+
+bool ModelPreview::MaterialHidden(size_t material) const
+{
+    return MaterialMeshCount(material) && std::all_of(geometry.meshes.begin(), geometry.meshes.end(),
+        [&](const RZGeometry::Mesh& mesh) { return mesh.material != material || mesh.indices.empty(); });
+}
+
+const ModelPreview::HiddenMaterialEdit* ModelPreview::HiddenEdit(size_t material) const
+{
+    if (!shownGeometry)
+        return nullptr;
+    for (const HiddenMaterialEdit& edit : hiddenEdits)
+        if (edit.package == shown.package && edit.hidden.material == material && edit.resource.IsSameResource(*shownGeometry))
+            return &edit;
+    return nullptr;
+}
+
+void ModelPreview::SetMaterialHidden(PackageSession& session, size_t index, bool hide)
+{
+    if (!session.package || !SelectionKey::Of(session).SameChunk(shown) || !shownGeometry)
+        throw std::runtime_error("Select a model in this package first.");
+    if (index >= geometry.materials.size())
+        throw std::runtime_error("Select a material first.");
+    if (hide == MaterialHidden(index))
+        return;
+
+    const std::string& materialName = geometry.materials[index].name;
+    const CMChunkResourceHeader resource = *shownGeometry;
+    if (hide)
+    {
+        auto hidden = RZGeometry::HideMaterial(*session.package, resource, uint32_t(index));
+        hiddenEdits.push_back({session.package.get(), resource, std::move(hidden)});
+        session.MarkEdited("Material \"" + materialName + "\" hidden in game. Save the package to write to disk.", resource);
+        Log("Hid the meshes of material \"" + materialName + "\": their triangles now have zero area; meshes, "
+            "material and counts are unchanged.");
+        return;
+    }
+    const HiddenMaterialEdit* edit = HiddenEdit(index);
+    if (!edit)
+        throw std::runtime_error("This material was hidden before the package was opened, so its original "
+                                 "triangles are not in the package. Open an unedited copy to get them back.");
+    RZGeometry::UnhideMaterial(*session.package, resource, edit->hidden);
+    hiddenEdits.erase(hiddenEdits.begin() + (edit - hiddenEdits.data()));
+    session.MarkEdited("Material \"" + materialName + "\" shown again. Save the package to write to disk.", resource);
+    Log("Restored the meshes of material \"" + materialName + "\".");
 }
 
 void ExportGeometryObj(const RZGeometry& geometry, const std::string& name, const std::string& path)

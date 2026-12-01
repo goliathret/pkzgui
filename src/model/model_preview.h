@@ -43,6 +43,10 @@ public:
     void ClearRetexture(size_t material);
     void ApplyRetexture(PackageSession& session, size_t material);
     void ApplyMaterialFlags(PackageSession& session, size_t material, uint32_t flags);
+    void SetMaterialHidden(PackageSession& session, size_t material, bool hidden);
+    bool MaterialHidden(size_t material) const;
+    bool CanShowMaterial(size_t material) const { return HiddenEdit(material) != nullptr; }
+    size_t MaterialMeshCount(size_t material) const;
     void AddLayer(size_t material, TextureLayer layer);
     void AddImageLayer(size_t material, const std::string& path);
     void RemoveLayer(size_t material, size_t layer);
@@ -103,6 +107,15 @@ private:
         bool compositeDirty = true;
     };
 
+    // The index bytes a hide replaced, kept while the package stays open so the material can be shown again.
+    struct HiddenMaterialEdit
+    {
+        const PKPackage* package = nullptr;
+        CMChunkResourceHeader resource;
+        RZGeometry::HiddenMaterial hidden;
+    };
+
+    const HiddenMaterialEdit* HiddenEdit(size_t material) const;
     void Load(const PKPackage& package, const CMChunkResourceHeader& resource);
     void LoadHierarchy(const PKPackage& package, const CMChunkResourceHeader& resource);
     void HandleCameraInput(const ImVec2& origin, bool blocked);
@@ -137,6 +150,8 @@ private:
     size_t SkinBoneCount() const;
 
     SelectionKey shown;
+    std::optional<CMChunkResourceHeader> shownGeometry;
+    std::vector<HiddenMaterialEdit> hiddenEdits;
     bool active = false;
     std::string name;
     std::string error;
