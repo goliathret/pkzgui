@@ -62,10 +62,12 @@ int main(int argc, char** argv)
 {
     try
     {
-        for (bool save : {false, true})
+        for (int mode : {0, 1, 2})
         {
-            const auto pick = [save] {
-                return save ? PickSaveFile(nullptr, "Package", "pkz", "edited.pkz") : PickPackage(nullptr);
+            const auto pick = [mode] {
+                return mode == 2 ? PickFolder(nullptr)
+                    : mode       ? PickSaveFile(nullptr, "Package", "pkz", "edited.pkz")
+                                 : PickPackage(nullptr);
             };
             dialogResult = NFD_OKAY;
             Check(pick() == chosenPath, "Selected UTF-8 path was lost");
@@ -84,7 +86,7 @@ int main(int argc, char** argv)
             ExpectError(pick, "Native file dialog failed.");
             initResult = NFD_OKAY;
         }
-        Check(freed == 2, "Selected paths must be freed exactly once");
+        Check(freed == 3, "Selected paths must be freed exactly once");
 
         Check(argc > 1, "Fixture directory missing");
         const auto directory = std::filesystem::u8path(argv[1]);
@@ -97,7 +99,7 @@ int main(int argc, char** argv)
         PackageSession session;
         Check(session.Load(PickPackage(nullptr)), "Picked package should load");
         Check(session.package && session.selected, "Loaded package should have a selected chunk");
-        Check(freed == 3, "Loaded package path was not freed");
+        Check(freed == 4, "Loaded package path was not freed");
         std::cout << "File dialog tests passed\n";
     }
     catch (const std::exception& error)
