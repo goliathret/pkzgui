@@ -222,22 +222,22 @@ void TexturePreview::DrawFields() const
 {
     if (!active || !error.empty())
         return;
-    FieldRow("Texture", "string", name);
-    FieldRow("Width", "u32", std::to_string(descriptor.width));
-    FieldRow("Height", "u32", std::to_string(descriptor.height));
-    FieldRow("kind", "u32", std::to_string(descriptor.kind));
-    FieldRow("flags", "u32", HexString(descriptor.flags));
-    FieldRow("mipLevels", "u32", std::to_string(descriptor.mipLevels));
-    FieldRow("depth", "u32", std::to_string(descriptor.depth));
+    FieldRow("Texture", name);
+    FieldRow("Width", std::to_string(descriptor.width));
+    FieldRow("Height", std::to_string(descriptor.height));
+    FieldRow("kind", std::to_string(descriptor.kind));
+    FieldRow("flags", HexString(descriptor.flags));
+    FieldRow("mipLevels", std::to_string(descriptor.mipLevels));
+    FieldRow("depth", std::to_string(descriptor.depth));
     if (descriptor.IsPC())
     {
-        FieldRow("Storage", "", "PC DDS");
-        FieldRow("Format", "",
+        FieldRow("Storage", "PC DDS");
+        FieldRow("Format",
                  descriptor.d3dFormat == BUDds::kDXT1   ? "BC1 (DXT1)"
                  : descriptor.d3dFormat == BUDds::kDXT3 ? "BC2 (DXT3)"
                  : descriptor.d3dFormat == BUDds::kDXT5 ? "BC3 (DXT5)"
                                                         : "RGB / alpha");
     }
     else
-        FieldRow("d3dFormat", "u32", HexString(descriptor.d3dFormat));
+        FieldRow("d3dFormat", HexString(descriptor.d3dFormat));
 }

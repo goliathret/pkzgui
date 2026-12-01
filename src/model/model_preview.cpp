@@ -681,29 +681,29 @@ void ModelPreview::DrawFields() const
         return;
     if (isHierarchy)
     {
-        FieldRow("Hierarchy", "string", name);
-        FieldRow("bones", "u32", std::to_string(boneCount));
+        FieldRow("Hierarchy", name);
+        FieldRow("bones", std::to_string(boneCount));
         return;
     }
-    FieldRow(environment ? "Environment part" : "Model", "string", name);
+    FieldRow(environment ? "Environment part" : "Model", name);
     if (environment)
     {
-        FieldRow("parts", "u32", std::to_string(environment->parts.size()));
-        FieldRow("placed instances", "u32", std::to_string(environment->instanceCount));
-        FieldRow("preview space", "",
+        FieldRow("parts", std::to_string(environment->parts.size()));
+        FieldRow("placed instances", std::to_string(environment->instanceCount));
+        FieldRow("preview space",
                  environment->parts[environmentPart].localSpace ? "Object local space"
                                                                 : "Baked world geometry");
     }
-    FieldRow("meshes", "u32", std::to_string(geometry.meshes.size()));
-    FieldRow("vertices", "u32", std::to_string(vertexCount));
-    FieldRow("triangles", "u32", std::to_string(triangleCount));
+    FieldRow("meshes", std::to_string(geometry.meshes.size()));
+    FieldRow("vertices", std::to_string(vertexCount));
+    FieldRow("triangles", std::to_string(triangleCount));
     if (skinSummary)
     {
-        FieldRow("skin", "", std::to_string(skinSummary->weighted) + " of " + std::to_string(skinSummary->vertices) +
+        FieldRow("skin", std::to_string(skinSummary->weighted) + " of " + std::to_string(skinSummary->vertices) +
                                  " vertices weighted, up to " + std::to_string(skinSummary->maxInfluences) +
                                  " bones each");
-        FieldRow("rig", "string", animationSkeleton ? animationSkeleton->name : "none selected");
-        FieldRow("glTF export", "", GlbExportSummary());
+        FieldRow("rig", animationSkeleton ? animationSkeleton->name : "none selected");
+        FieldRow("glTF export", GlbExportSummary());
     }
 }
 

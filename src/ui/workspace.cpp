@@ -17,24 +17,24 @@ namespace
 
     void DrawChunkFields(const CMChunk& chunk)
     {
-        FieldRow("Chunk", "", ToString(chunk.GetIDToEnum()));
-        FieldRow("ID", "u32", HexString(chunk.GetMaskedID()));
-        FieldRow("Version", "u16", std::to_string(chunk.version));
-        FieldRow("Length", "", std::to_string(chunk.length));
-        FieldRow("Offset", "", HexString(chunk.offset));
-        FieldRow("Header Size", "", std::to_string(chunk.HeaderSize()));
-        FieldRow("Children", "", std::to_string(chunk.children.size()));
+        FieldRow("Chunk", ToString(chunk.GetIDToEnum()));
+        FieldRow("ID", HexString(chunk.GetMaskedID()));
+        FieldRow("Version", std::to_string(chunk.version));
+        FieldRow("Length", std::to_string(chunk.length));
+        FieldRow("Offset", HexString(chunk.offset));
+        FieldRow("Header Size", std::to_string(chunk.HeaderSize()));
+        FieldRow("Children", std::to_string(chunk.children.size()));
     }
 
     void DrawResourceFields(const CMChunkResourceHeader& header)
     {
-        FieldRow("name", "string", header.GetName());
-        FieldRow("type", "", header.GetResourceTypeName());
-        FieldRow("crc", "u32", HexString(header.GetCRC()));
-        FieldRow("languageMask", "u32", HexString(header.GetLanguageMask()));
-        FieldRow("qualityLevel", "u32", std::to_string(header.GetQualityLevel()));
-        FieldRow("dataOffset", "u64", HexString(header.GetDataOffset()));
-        FieldRow("postLoadDataCRC", "u32", HexString(header.GetPostLoadDataCRC()));
+        FieldRow("name", header.GetName());
+        FieldRow("type", header.GetResourceTypeName());
+        FieldRow("crc", HexString(header.GetCRC()));
+        FieldRow("languageMask", HexString(header.GetLanguageMask()));
+        FieldRow("qualityLevel", std::to_string(header.GetQualityLevel()));
+        FieldRow("dataOffset", HexString(header.GetDataOffset()));
+        FieldRow("postLoadDataCRC", HexString(header.GetPostLoadDataCRC()));
     }
 }
 
@@ -315,7 +315,7 @@ void Workspace::DrawFields()
         ImGui::TextUnformatted(ToString(session.selected->GetIDToEnum()).c_str());
     ImGui::Separator();
 
-    if (!BeginFieldTable())
+    if (!BeginFieldTable("Fields"))
         return;
     if (session.selected)
     {
@@ -328,7 +328,7 @@ void Workspace::DrawFields()
         if (audio)
             DrawAudioFields(*audio);
         if (!audioError.empty())
-            FieldRow("error", "", audioError);
+            FieldRow("error", audioError);
     }
     EndFieldTable();
 }

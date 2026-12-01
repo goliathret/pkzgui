@@ -359,19 +359,19 @@ void HudPreview::DrawFields() const
     if (!active)
         return;
     if (!error.empty())
-        FieldRow("error", "", error);
-    FieldRow("windows", "", std::to_string(windows.size()));
+        FieldRow("error", error);
+    FieldRow("windows", std::to_string(windows.size()));
     for (size_t i = 0; i < windows.size(); ++i)
     {
         const Window2D& w = windows[i];
-        FieldRow(("w" + std::to_string(i) + ".pos").c_str(), "f32",
+        FieldRow(("w" + std::to_string(i) + ".pos").c_str(),
             std::to_string(w.x) + ", " + std::to_string(w.y));
-        FieldRow(("w" + std::to_string(i) + ".size").c_str(), "f32",
+        FieldRow(("w" + std::to_string(i) + ".size").c_str(),
             std::to_string(w.width) + " x " + std::to_string(w.height));
-        FieldRow(("w" + std::to_string(i) + ".texture").c_str(), "",
+        FieldRow(("w" + std::to_string(i) + ".texture").c_str(),
             w.textureName.empty() ? HexString(w.textureId) : w.textureName);
         if (w.glTexture)
-            FieldRow(("w" + std::to_string(i) + ".texSize").c_str(), "",
+            FieldRow(("w" + std::to_string(i) + ".texSize").c_str(),
                 std::to_string(w.texWidth) + " x " + std::to_string(w.texHeight));
     }
 }

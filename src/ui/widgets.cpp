@@ -77,16 +77,20 @@ std::string HexString(uint64_t value)
     return text;
 }
 
-bool BeginFieldTable()
+bool InspectorSection(const char* label, bool defaultOpen)
 {
-    constexpr ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoBordersInBody |
-        ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit;
-    if (!ImGui::BeginTable("Field table##single-line", 4, flags))
+    ImGui::Spacing();
+    return ImGui::CollapsingHeader(label, defaultOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+}
+
+bool BeginFieldTable(const char* id)
+{
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+        ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX;
+    if (!ImGui::BeginTable(id, 2, flags))
         return false;
-    for (const char* column : {"Name", "Offset", "Type", "Value"})
-        ImGui::TableSetupColumn(column, ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableHeadersRow();
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 7.5f);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
     return true;
 }
 
@@ -95,17 +99,21 @@ void EndFieldTable()
     ImGui::EndTable();
 }
 
-void FieldRow(const char* name, const char* type, const std::string& value)
+void FieldRow(const char* name, const std::string& value)
 {
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-    ImGui::TextUnformatted(name);
-    ImGui::SetItemTooltip("%s", name);
-    ImGui::TableSetColumnIndex(2);
-    ImGui::TextUnformatted(type);
-    ImGui::TableSetColumnIndex(3);
-    ImGui::TextUnformatted(value.c_str());
-    ImGui::SetItemTooltip("%s", value.c_str());
+    ImGui::TextDisabled("%s", name);
+    ImGui::TableSetColumnIndex(1);
+    ImGui::PushID(name);
+    ImGui::TextWrapped("%s", value.c_str());
+    if (ImGui::BeginPopupContextItem("##Copy value"))
+    {
+        if (ImGui::MenuItem("Copy value"))
+            ImGui::SetClipboardText(value.c_str());
+        ImGui::EndPopup();
+    }
+    ImGui::PopID();
 }
 
 void KeepItemVisible()

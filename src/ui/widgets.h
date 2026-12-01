@@ -17,9 +17,14 @@ bool BeginPanel(const char* id, const ImVec2& size, ImGuiWindowFlags flags = 0);
 void PanelTitle(const char* title);
 
 std::string HexString(uint64_t value);
-bool BeginFieldTable();
+
+// A collapsible inspector section; true while it is open.
+bool InspectorSection(const char* label, bool defaultOpen = true);
+
+// Name / value rows. Long values wrap; right-click a value to copy it.
+bool BeginFieldTable(const char* id);
 void EndFieldTable();
-void FieldRow(const char* name, const char* type, const std::string& value);
+void FieldRow(const char* name, const std::string& value);
 
 struct ChunkRow
 {

@@ -422,18 +422,18 @@ Command DrawAudioPreview(const RZAudioSample& sample, AudioPlayer& player)
 void DrawAudioFields(const RZAudioSample& sample)
 {
     const auto& format = sample.format;
-    FieldRow("formatTag", "u16", HexString(format.formatTag) + (sample.IsPC() ? " (PCM)" : " (XMA2)"));
-    FieldRow("channels", "u16", std::to_string(format.channels));
-    FieldRow("samplesPerSec", "u32", std::to_string(format.samplesPerSec));
-    FieldRow("avgBytesPerSec", "u32", std::to_string(format.avgBytesPerSec));
-    FieldRow("blockAlign", "u16", std::to_string(format.blockAlign));
-    FieldRow("bitsPerSample", "u16", std::to_string(format.bitsPerSample));
+    FieldRow("formatTag", HexString(format.formatTag) + (sample.IsPC() ? " (PCM)" : " (XMA2)"));
+    FieldRow("channels", std::to_string(format.channels));
+    FieldRow("samplesPerSec", std::to_string(format.samplesPerSec));
+    FieldRow("avgBytesPerSec", std::to_string(format.avgBytesPerSec));
+    FieldRow("blockAlign", std::to_string(format.blockAlign));
+    FieldRow("bitsPerSample", std::to_string(format.bitsPerSample));
     if (!sample.IsPC())
     {
-        FieldRow("numStreams", "u16", std::to_string(format.numStreams));
-        FieldRow("samplesEncoded", "u32", std::to_string(format.samplesEncoded));
-        FieldRow("bytesPerBlock", "u32", std::to_string(format.bytesPerBlock));
-        FieldRow("blockCount", "u16", std::to_string(format.blockCount));
+        FieldRow("numStreams", std::to_string(format.numStreams));
+        FieldRow("samplesEncoded", std::to_string(format.samplesEncoded));
+        FieldRow("bytesPerBlock", std::to_string(format.bytesPerBlock));
+        FieldRow("blockCount", std::to_string(format.blockCount));
     }
-    FieldRow("payload", "bytes", std::to_string(sample.data.size()));
+    FieldRow("payload", std::to_string(sample.data.size()));
 }
