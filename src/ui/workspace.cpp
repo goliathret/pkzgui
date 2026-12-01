@@ -450,24 +450,29 @@ void Workspace::DrawExtractAllDialog()
     ImGui::OpenPopup(kExtractAllPopup);
     if (!ImGui::BeginPopupModal(kExtractAllPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
-    const float column = ImGui::GetFontSize() * 9;
-    auto option = [&](const char* label, size_t count, bool& enabled) {
+    const auto text = [](const char* label, size_t count) { return std::string(label) + " (" + std::to_string(count) + ")"; };
+    const std::string labels[] = {text("Textures", extractCounts->textures), text("Sounds", extractCounts->sounds),
+        text("Models", extractCounts->models)};
+    float column = 0;
+    for (const auto& label : labels)
+        column = std::max(column, ImGui::CalcTextSize(label.c_str()).x);
+    column += ImGui::GetCursorPosX() + ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::GetStyle().ItemSpacing.x * 2;
+    auto option = [&](const std::string& label, size_t count, bool& enabled) {
         ImGui::BeginDisabled(!count);
-        const std::string text = std::string(label) + " (" + std::to_string(count) + ")";
         bool checked = enabled && count;
-        if (ImGui::Checkbox(text.c_str(), &checked))
+        if (ImGui::Checkbox(label.c_str(), &checked))
             enabled = checked;
         ImGui::EndDisabled();
         ImGui::SameLine(column);
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5);
     };
-    option("Textures", extractCounts->textures, extractOptions.textures);
+    option(labels[0], extractCounts->textures, extractOptions.textures);
     int textureFormat = int(extractOptions.textureFormat);
     if (ImGui::Combo("##Texture format", &textureFormat, "PNG\0BMP\0DDS\0"))
         extractOptions.textureFormat = ImageFormat(textureFormat);
-    option("Sounds", extractCounts->sounds, extractOptions.sounds);
+    option(labels[1], extractCounts->sounds, extractOptions.sounds);
     ImGui::TextDisabled("WAV");
-    option("Models", extractCounts->models, extractOptions.models);
+    option(labels[2], extractCounts->models, extractOptions.models);
     int modelFormat = extractOptions.modelsAsObj;
     if (ImGui::Combo("##Model format", &modelFormat, "GLB\0OBJ\0"))
         extractOptions.modelsAsObj = modelFormat;
