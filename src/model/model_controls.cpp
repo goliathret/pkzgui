@@ -229,8 +229,10 @@ void ModelPreview::DrawOverlayControls(bool collapsed, bool insidePopup)
     if (ImGui::DragFloat("UV divisor", &uvDivisor, 1, 1, 65536, "%.0f", ImGuiSliderFlags_AlwaysClamp))
         renderDirty = true;
     ImGui::SetItemTooltip("Integer UV coordinates only. OfficeSuit uses 1024; animated UV transforms are not emulated.");
-    if (ImGui::Checkbox("Draw Mats w/ No Tex", &renderer.drawNoTex))
+    if (ImGui::Checkbox("Show invisible materials", &showInvisibleMaterials))
         renderDirty = true;
+    ImGui::SetItemTooltip("Also draw, in textured view, materials the game keeps invisible until it animates them "
+                          "(SpiderMan2099's folded wings and effect shell, holograms that are off).");
     ImGui::EndPopup();
 }
 

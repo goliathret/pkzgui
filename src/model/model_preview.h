@@ -207,6 +207,8 @@ private:
     bool textured = true; // SHOW TEXTURES BY DEFAULT!! this was driving me crazy :(
     bool twoSided = true;
     bool overlayCollapsed = false;
+    // Materials the game keeps invisible until it animates them stay out of textured view.
+    bool showInvisibleMaterials = false;
     bool layersOpen = false;
     int selectedLayer = -1;
     float hudLeft = 0;

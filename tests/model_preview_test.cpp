@@ -434,6 +434,13 @@ namespace
         return proc;
     }
 
+    enum class Hue
+    {
+        Green,
+        Magenta,
+        Red,
+    };
+
     class GLHarness
     {
     public:
@@ -504,6 +511,11 @@ namespace
 
         size_t CountColor(unsigned framebuffer, bool green)
         {
+            return CountColor(framebuffer, green ? Hue::Green : Hue::Magenta);
+        }
+
+        size_t CountColor(unsigned framebuffer, Hue hue)
+        {
             bindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             GLint attachment, width, height;
             Proc<void (*)(unsigned, unsigned, unsigned, int*)>("glGetFramebufferAttachmentParameteriv")(
@@ -520,7 +532,8 @@ namespace
             {
                 const bool isGreen = rgba[i + 1] > rgba[i] + 40 && rgba[i + 1] > rgba[i + 2] + 40;
                 const bool isMagenta = rgba[i] > rgba[i + 1] + 40 && rgba[i + 2] > rgba[i + 1] + 40;
-                if (green ? isGreen : isMagenta)
+                const bool isRed = rgba[i] > rgba[i + 1] + 40 && rgba[i] > rgba[i + 2] + 40;
+                if (hue == Hue::Green ? isGreen : hue == Hue::Magenta ? isMagenta : isRed)
                     ++count;
             }
             return count;
@@ -626,6 +639,33 @@ namespace
         preview.Clear();
         for (unsigned id : buffers)
             Check(!gl.isBuffer(id), "Clear leaked a mesh or grid buffer");
+    }
+
+    // Textured view draws a mesh whose material has no texture in the package (the reflection-only bracer of a
+    // costume) in its stage colour, and leaves out a material the game keeps invisible until it animates it.
+    void MaterialVisibilityRenderTests(GLHarness& gl)
+    {
+        auto session = TexturedFixture();
+        auto& material = session.package->rootChunks[0].children.back().children[0];
+        material = TestMaterial(0);
+        constexpr size_t kStage = 244 + 140;
+        PutBE32(material.data, kStage, 0x3F800000);
+        PutBE32(material.data, kStage + 4, 0);
+        PutBE32(material.data, kStage + 8, 0);
+        ModelPreview preview;
+        preview.Update(session);
+        preview.SetTextured(true);
+        const auto redPixels = [&] { return gl.CountColor(gl.PreviewFramebuffer(), Hue::Red); };
+        gl.Draw(preview);
+        Check(redPixels() > 100, "A mesh without a base texture vanished from textured view");
+
+        PutBE32(material.data, kStage + 12, 0);
+        material.data[75] = 1;
+        ++session.revision;
+        preview.Update(session);
+        gl.Draw(preview);
+        Check(redPixels() == 0, "A material the game keeps invisible was drawn in textured view");
+        preview.Clear();
     }
 
     void TexturedRenderTests(GLHarness& gl)
@@ -961,7 +1001,6 @@ namespace
     void AnimatedBufferTests(GLHarness& gl)
     {
         ModelRenderer renderer;
-        renderer.drawNoTex = true;
         std::vector<RZGeometry::Mesh> meshes(1);
         meshes[0].positions = {-1, 0, 0, 1, 0, 0, 0, 2, 0};
         meshes[0].normals = {0, 0, 1, 0, 0, 1, 0, 0, 1};
@@ -1016,6 +1055,7 @@ namespace
                 SetCallerState(gl);
                 UntexturedRenderTests(gl);
                 TexturedRenderTests(gl);
+                MaterialVisibilityRenderTests(gl);
                 VolumePreviewTest();
                 EnvironmentRenderTest(gl);
                 CameraInputTests(gl);

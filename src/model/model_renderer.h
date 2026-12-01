@@ -38,7 +38,6 @@ public:
         int highlighted = -1;
     };
 
-    bool drawNoTex = false;
 
     ModelRenderer() = default;
     ~ModelRenderer();

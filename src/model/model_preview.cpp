@@ -29,6 +29,15 @@ namespace
         {0.55f, 0.60f, 0.85f}, {0.80f, 0.70f, 0.40f}, {0.70f, 0.50f, 0.70f},
     };
 
+    // The game draws nothing for a material whose first stage colour is fully transparent while its alpha test
+    // discards alpha 0 until a material animation or game logic raises it: 18 of BaseGameplay's 248 drawn materials
+    // (SpiderMan2099's folded wings and VFX_S9BaseMat shell, "invisiblePlane", the "*_Off" holograms, fading glows).
+    bool DrawsNothingAtRest(const CMChunkMaterialInfo& material)
+    {
+        return material.source && !material.source->isLittleEndian && !material.stages.empty() &&
+            material.stages[0].color[3] <= 0.0f && material.header.alphaRef > 0;
+    }
+
     void WriteBytesBE(uint8_t* p, const void* src, size_t size, bool littleEndian)
     {
         std::memcpy(p, src, size);
@@ -1188,10 +1197,13 @@ std::vector<ModelRenderer::MeshStyle> ModelPreview::MeshStyles()
         const bool hasMaterial = mesh.material < geometry.materials.size();
         ModelRenderer::MeshStyle& style = styles[i];
         style.texture = textured && mesh.hasUV ? MaterialTexture(mesh.material) : 0;
-        style.visible = !textured || style.texture != 0 || renderer.drawNoTex;
+        // Textured view follows the game: a mesh without a base texture (a reflection-only bracer) still draws in
+        // its material colour; materials invisible until the game animates them do not.
+        style.visible = !textured || showInvisibleMaterials || !hasMaterial ||
+            !DrawsNothingAtRest(geometry.materials[mesh.material]);
         style.uvDivisor = mesh.integerUV ? uvDivisor : 1.0f;
         style.alphaCutout = hasMaterial && materials[mesh.material].alphaCutout;
-        const float* color = style.texture && hasMaterial ? geometry.materials[mesh.material].color
+        const float* color = textured && hasMaterial ? geometry.materials[mesh.material].color
             : kMeshPalette[mesh.material % std::size(kMeshPalette)];
         std::copy_n(color, 3, style.color);
     }
