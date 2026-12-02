@@ -173,6 +173,9 @@ std::string ModelPreview::GlbExportSummary() const
 {
     if (!animationSkin)
         return "Binary glTF 2.0, static mesh (this model has no skin).";
+    if (!animationSkeleton && animationRigs.empty())
+        return "Binary glTF 2.0, static mesh: this model's rig is in another package. Use \"Rig from another "
+               "package...\" to include bones and weights.";
     if (!animationSkeleton)
         return "Binary glTF 2.0, static mesh: choose the model's rig under Animation... to include bones and weights.";
     std::string text = "Binary glTF 2.0 with the " + animationSkeleton->name + " skeleton (" +
