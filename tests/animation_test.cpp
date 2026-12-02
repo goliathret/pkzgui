@@ -108,6 +108,50 @@ void RigMatching()
     Check(RigPrefixLength("SpiderMan2099_Ghost[Hi]", "SpiderManAmazingProdigy[Hi]") == 0,
           "An unrelated rig matched a costume");
 }
+RZHierarchy Chain(float first, float step, float last)
+{
+    RZHierarchy rig;
+    rig.bones.resize(3);
+    const char* names[] = {"root", "spine", "head"};
+    const float offsets[] = {first, step, last};
+    for (size_t i = 0; i < 3; ++i)
+    {
+        rig.bones[i].name = names[i];
+        rig.bones[i].parent = i ? uint32_t(i - 1) : UINT32_MAX;
+        rig.bones[i].bind.translation = {0, offsets[i], 0, 0};
+    }
+    return rig;
+}
+void RigFitting()
+{
+    RZGeometry geometry;
+    geometry.meshes.resize(1);
+    geometry.meshes[0].positions = {.1f, 0, 0, .1f, 1, 0, .1f, 2, 0};
+    RZGeometrySkin skin;
+    skin.requiredBoneCount = 3;
+    skin.meshes.resize(1);
+    for (uint32_t bone = 0; bone < 3; ++bone)
+    {
+        RZGeometrySkin::Influence influence;
+        influence.bones = {bone, 0, 0, 0};
+        influence.weights = {1, 0, 0, 0};
+        skin.meshes[0].push_back(influence);
+    }
+    std::vector<RZHierarchy> rigs = {Chain(0, 1, 1), Chain(0, 1, 1), Chain(2, -1, -1), Chain(0, 1, 1.05f),
+                                     Chain(0, 1, 1)};
+    rigs[1].name = "copy";
+    rigs[4].bones[0].bind.translation[0] = .0005f;
+    Check(std::abs(SkinFitError(skin, geometry, rigs[0]) - .1) < 1e-4, "Skin fit is not the vertex-to-bone distance");
+    Check(SameSkeleton(rigs[0], rigs[1]) && !SameSkeleton(rigs[0], rigs[3]), "Skeleton copies were not recognised");
+    Check(BestFittingRig(skin, geometry, rigs, {2, 0, 1}) == 0, "The rig built for the skin was not picked");
+    Check(BestFittingRig(skin, geometry, rigs, {1, 0}) == 1, "A tie between skeleton copies did not keep the first");
+    Check(SameSkeleton(rigs[0], rigs[4]) && SkinFitError(skin, geometry, rigs[4]) < SkinFitError(skin, geometry, rigs[0]) &&
+              BestFittingRig(skin, geometry, rigs, {0, 4}) == 0,
+          "Float noise between skeleton copies decided the rig");
+    Check(BestFittingRig(skin, geometry, rigs, {2}) == -1, "A rig whose bones sit far from the mesh was picked");
+    Check(BestFittingRig(skin, geometry, rigs, {0, 3}) == -1, "Two different skeletons that fit alike were not ambiguous");
+    Check(BestFittingRig(skin, geometry, rigs, {}) == -1, "A rig was picked from no candidates");
+}
 void SkinView()
 {
     float rgb[3];
@@ -225,6 +269,7 @@ int main()
     {
         PreviewPlacement();
         RigMatching();
+        RigFitting();
         SkinView();
     }
     catch (const std::exception& ex)

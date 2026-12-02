@@ -78,6 +78,7 @@ void ModelPreview::InitializeAnimations(const PKPackage& package, const CMChunkR
         int bestScore = -1, bestRig = -1;
         bool ambiguous = false;
         std::vector<uint32_t> found;
+        std::vector<int> scores;
         for (const PKPackage* source : {&package, static_cast<const PKPackage*>(rigPackage.get())})
         {
             if (!source || (source == rigPackage.get() && isHierarchy))
@@ -107,6 +108,7 @@ void ModelPreview::InitializeAnimations(const PKPackage& package, const CMChunkR
                     return; // Unsupported hierarchy or palette; not a valid manual choice.
                 }
                 const int score = RigScore(candidate, model, linkedRigs);
+                scores.push_back(score);
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -117,8 +119,26 @@ void ModelPreview::InitializeAnimations(const PKPackage& package, const CMChunkR
                     ambiguous = true;
             });
         }
+        // Nothing links most costumes and mod suits to a rig, so fall back to the rig whose bones fit the skin.
+        int fittedRig = -1;
+        if ((bestRig < 0 || ambiguous) && animationSkin)
+        {
+            // A rig package is loaded for its rig and clips, so its copies of a skeleton win ties.
+            std::vector<size_t> tied;
+            for (const bool fromRigPackage : {true, false})
+                for (size_t i = 0; i < scores.size(); ++i)
+                    if ((rigSources[i] != &package) == fromRigPackage && (bestScore < 0 || scores[i] == bestScore))
+                        tied.push_back(i);
+            fittedRig = BestFittingRig(*animationSkin, geometry, animationRigs, tied);
+        }
         if (bestRig >= 0 && !ambiguous)
             SelectAnimationRig(size_t(bestRig));
+        else if (fittedRig >= 0)
+        {
+            Log("Animation: no rig is linked to " + model.GetName() + "; " + animationRigs[size_t(fittedRig)].name +
+                " fits its skin best.");
+            SelectAnimationRig(size_t(fittedRig));
+        }
         else if (!animationRigs.empty())
             Log("Animation: choose a shared rig in Animation...; no unique model/rig reference was found.");
         else if (!isHierarchy)
