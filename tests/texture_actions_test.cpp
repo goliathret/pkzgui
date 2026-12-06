@@ -233,9 +233,16 @@ namespace
                 package.rootChunks.push_back(std::move(item));
 
         const auto path = (directory / "relocate.pak").u8string();
+        // A mod may retain a library offset from the original package while its paired post is intact.
+        auto& stale = package.rootChunks[0].children[0].children[1].children[0];
+        const CMChunkResourceHeader original(stale);
+        stale = CMChunkResourceHeader::Build(original.uiCRC, original.uiResourceType, original.uiLanguageMask,
+            original.uiQualityLevel, 0x1234abcd, original.uiPostLoadDataCRC, original.GetName(),
+            package.isLittleEndian, original.bWideOffset, original.version);
         package.WriteToFile(path);
         PackageSession session;
         Check(session.Load(path), "Two-texture package failed to load");
+        Check(session.status.find("stale post-load") != std::string::npos, "Stale library offset was not reported");
         const auto headers = RZTexture::Headers(*session.package);
         const auto pixels = RZTexture::Load(*session.package, headers[1]).DecodeLevel0();
         const BUPng::Image larger{128, 64, std::vector<uint8_t>(128 * 64 * 4, 123)};

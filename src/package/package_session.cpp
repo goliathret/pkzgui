@@ -1,4 +1,5 @@
 #include "package/package_session.h"
+#include "package/package_layout.h"
 #include "platform/platform.h"
 #include <algorithm>
 #include <chrono>
@@ -63,6 +64,9 @@ bool PackageSession::Load(const std::string& packagePath)
 
         auto snapshot = candidate->wasCompressed ? candidate->Serialize() : bytes;
         status = DescribePackage(packagePath, *candidate);
+        const size_t repairs = RepairResourceOffsets(*candidate);
+        if (repairs)
+            status += " - recovered " + std::to_string(repairs) + " stale post-load offset(s). Save to write the repair.";
         package = std::move(candidate);
         savedBytes = std::move(snapshot);
         path = packagePath;

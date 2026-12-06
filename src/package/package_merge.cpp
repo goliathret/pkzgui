@@ -140,6 +140,7 @@ bool PackageSession::Merge(const std::string& sourcePath)
         PKPackage donor;
         donor.ReadFromMemoryAutoEndian(ReadFile(std::filesystem::u8path(sourcePath)));
         CheckFormat(*package, donor);
+        RepairResourceOffsets(donor);
         auto merged = std::make_unique<PKPackage>(*package);
         // Disjoint temporary offsets distinguish the two packages' post-load records during assembly.
         RelayoutPackage(donor, merged->GetPackageSize());

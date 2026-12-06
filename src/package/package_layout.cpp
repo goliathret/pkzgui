@@ -1,8 +1,32 @@
 #include "package/package_layout.h"
 #include <unordered_map>
+#include <map>
+#include <tuple>
 
 namespace
 {
+    struct OffsetPatch
+    {
+        uint8_t* bytes;
+        size_t size;
+        uint64_t value;
+        bool little;
+
+        void Apply() const
+        {
+            for (size_t i = 0; i < size; ++i)
+                bytes[little ? i : size - 1 - i] = uint8_t(value >> (8 * i));
+        }
+    };
+
+    OffsetPatch MoveOffset(CMChunk& chunk, const CMChunkResourceHeader& header, uint64_t value)
+    {
+        if (!header.bWideOffset && value > UINT32_MAX)
+            throw std::runtime_error("Edited package exceeds a 32-bit resource offset.");
+        const size_t at = header.bWideOffset || header.version <= 3 ? 16 : 12;
+        return {chunk.data.data() + at, header.bWideOffset ? 8u : 4u, value, chunk.isLittleEndian};
+    }
+
     struct Position
     {
         CMChunk* chunk;
@@ -36,8 +60,7 @@ void RelayoutPackage(PKPackage& package, uint64_t start)
     for (auto& root : package.rootChunks)
         start = Measure(root, start, positions, posts);
 
-    struct Patch { uint8_t* bytes; size_t size; uint64_t value; bool little; };
-    std::vector<Patch> patches;
+    std::vector<OffsetPatch> patches;
     for (const auto& position : positions)
     {
         auto& chunk = *position.chunk;
@@ -50,19 +73,56 @@ void RelayoutPackage(PKPackage& package, uint64_t start)
         const auto target = posts.find(old);
         if (target == posts.end())
             throw std::runtime_error("Cannot locate post-load data for " + header.GetName());
-        if (!header.bWideOffset && target->second > UINT32_MAX)
-            throw std::runtime_error("Edited package exceeds a 32-bit resource offset.");
-        const size_t at = header.bWideOffset || header.version <= 3 ? 16 : 12;
-        patches.push_back({chunk.data.data() + at, header.bWideOffset ? 8u : 4u, target->second, chunk.isLittleEndian});
+        patches.push_back(MoveOffset(chunk, header, target->second));
     }
     for (const auto& patch : patches)
-        for (size_t i = 0; i < patch.size; ++i)
-            patch.bytes[patch.little ? i : patch.size - 1 - i] = uint8_t(patch.value >> (8 * i));
+        patch.Apply();
     for (const auto& position : positions)
     {
         position.chunk->length = position.length;
         position.chunk->offset = position.offset;
     }
+}
+
+size_t RepairResourceOffsets(PKPackage& package)
+{
+    const auto identity = [](const CMChunkResourceHeader& h) {
+        return std::make_tuple(h.uiResourceType, h.uiCRC, h.uiLanguageMask, h.uiQualityLevel, h.GetName());
+    };
+    using Identity = decltype(identity(std::declval<CMChunkResourceHeader>()));
+    std::map<Identity, std::optional<uint64_t>> locations;
+    std::vector<OffsetPatch> repairs;
+    // Some modded packages retain offsets from the original pak in their library headers.
+    package.ForEachChunk([&](const CMChunk& chunk) {
+        if (chunk.GetMaskedID() != Gen_PostLoadData)
+            return;
+        const auto* raw = chunk.FindChild(GenSub_ResourceHeader);
+        if (!raw || raw->data.size() < CMChunkResourceHeader::kSize32)
+            return;
+        const CMChunkResourceHeader h(*raw);
+        const auto result = locations.emplace(identity(h), chunk.offset);
+        if (!result.second)
+            result.first->second.reset();
+        if (h.uiDataOffset && h.uiDataOffset != chunk.offset && h.uiDataOffset != UINT32_MAX &&
+            h.uiDataOffset != UINT64_MAX)
+            repairs.push_back(MoveOffset(*const_cast<CMChunk*>(raw), h, chunk.offset));
+    });
+    package.ForEachChunk([&](const CMChunk& chunk) {
+        if (chunk.GetMaskedID() != GenSub_Resource)
+            return;
+        const auto* raw = chunk.FindChild(GenSub_ResourceHeader);
+        if (!raw || raw->data.size() < CMChunkResourceHeader::kSize32)
+            return;
+        const CMChunkResourceHeader h(*raw);
+        if (!h.uiDataOffset || h.uiDataOffset == UINT32_MAX || h.uiDataOffset == UINT64_MAX)
+            return;
+        const auto found = locations.find(identity(h));
+        if (found != locations.end() && found->second && h.uiDataOffset != *found->second)
+            repairs.push_back(MoveOffset(*const_cast<CMChunk*>(raw), h, *found->second));
+    });
+    for (const auto& patch : repairs)
+        patch.Apply();
+    return repairs.size();
 }
 
 const CMChunk* FindLibraryResource(const PKPackage& package, const CMChunkResourceHeader& resource)
