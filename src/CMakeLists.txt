@@ -59,10 +59,12 @@ add_library(pkzgui_lib STATIC
     package/package_search.cpp
     package/package_session.cpp
     package/package_sort.cpp
+    package/string_table.cpp
     platform/platform.cpp
     render/gl.cpp
     texture/texture.cpp
     texture/texture_layers.cpp
+    ui/string_editor.cpp
     ui/widgets.cpp
     ui/workspace.cpp
     ui/workspace_commands.cpp)

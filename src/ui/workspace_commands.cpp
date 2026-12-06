@@ -163,6 +163,7 @@ void Workspace::RefreshSelection()
             }
         }
     }
+    stringEditor.Update(session);
     texturePreview.Update(session);
     modelPreview.Update(session);
     hudPreview.Update(session);

@@ -9,6 +9,7 @@
 #include "texture/texture.h"
 #include "Resource/TextureUsage.h"
 #include "ui/widgets.h"
+#include "ui/string_editor.h"
 #include <optional>
 #include <string>
 
@@ -84,6 +85,7 @@ private:
     GLFWwindow* window;
     PackageSession session;
     TexturePreview texturePreview;
+    StringEditor stringEditor;
     ModelPreview modelPreview;
     HudPreview hudPreview;
     AudioPlayer player;

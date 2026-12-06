@@ -1,6 +1,7 @@
 #include "package/package_session.h"
 #include "platform/platform.h"
 #include "Package/PKPackageBuilder.h"
+#include "package/string_table.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -85,6 +86,38 @@ namespace
               session.package->Serialize() == before, "Incompatible merge modified the destination");
     }
 
+    void StringTests(const std::filesystem::path& directory)
+    {
+        const auto path = (directory / "strings.pkz").u8string();
+        for (bool little : {false, true})
+        {
+            PKPackageBuilder builder;
+            builder.packageId = 3;
+            builder.littleEndian = little;
+            RZStringTable table;
+            table.name = "subtitles";
+            auto& line = table.Add("line", u"Opening");
+            line.subs.push_back({0, 1.5f, 3.0f, u"Closing"});
+            builder.stringTables.push_back(table);
+            builder.Build().WriteToFile(path, true);
+            PackageSession session;
+            Check(session.Load(path), "Could not load subtitles");
+            session.selected = session.package->FindChunkIf([](const CMChunk& c) { return c.GetMaskedID() == StringTable_Data; });
+            EditString(session, 0, 1, u8"Fin — 日本語 🌍");
+            Check(session.dirty && session.Save(path) && session.Load(path), "Subtitle edit did not save");
+            session.selected = session.package->FindChunkIf([](const CMChunk& c) { return c.FindChild(StringTable) != nullptr; });
+            const auto edited = ReadStrings(*SelectedStringTable(session)).entries.at(0);
+            Check(edited.nameCRC == table.entries[0].nameCRC && edited.subs.size() == 2 &&
+                  edited.subs[0].text == u"Opening" && edited.subs[1].text == u"Fin — 日本語 🌍" &&
+                  edited.subs[1].startTime == 1.5f && edited.subs[1].endTime == 3.0f,
+                  "String edit changed the key, timing or Unicode text");
+            EditString(session, 0, 1, u8"Fin — 日本語 🌍");
+            Check(!session.dirty, "Unchanged string marked the package dirty");
+            EditString(session, 0, 0, "");
+            Check(ReadStrings(*SelectedStringTable(session)).entries[0].Text().empty(), "Could not clear string");
+        }
+    }
+
     void FailureTests(PackageSession& session, const std::filesystem::path& directory)
     {
         const PKPackage* previous = session.package.get();
@@ -131,6 +164,7 @@ int main(int argc, char** argv)
         FailureTests(session, directory);
         BackgroundLoadTests(session, directory);
         MergeTests(directory);
+        StringTests(directory);
         std::cout << "Package loading checks passed\n";
         return 0;
     }

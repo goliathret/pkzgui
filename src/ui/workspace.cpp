@@ -253,10 +253,12 @@ void Workspace::DrawResourcePanel()
         modelPreview.Draw();
     else if (hudPreview.IsActive())
         hudPreview.Draw();
+    else if (stringEditor.IsActive())
+        stringEditor.Draw(session);
     else if (audio)
         Execute(DrawAudioPreview(*audio, player));
     else
-        ImGui::TextDisabled("Select a texture, geometry model, hierarchy, HUD, or audio sample.");
+        ImGui::TextDisabled("Select a texture, geometry model, hierarchy, HUD, string table, or audio sample.");
     ImGui::EndChild();
 }
 
