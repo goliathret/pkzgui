@@ -165,7 +165,7 @@ void Workspace::RefreshSelection()
     }
     stringEditor.Update(session);
     texturePreview.Update(session);
-    modelPreview.Update(session);
+    modelPreview.Update(session, texturePreview.IsActive());
     hudPreview.Update(session);
 }
 

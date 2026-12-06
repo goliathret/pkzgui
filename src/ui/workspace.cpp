@@ -51,6 +51,12 @@ void Workspace::Open(const std::string& path)
 void Workspace::Draw()
 {
     PollBackgroundWork();
+    if (const auto* texture = modelPreview.TakeTextureLink(session); texture && !IsBusy())
+    {
+        session.selected = texture;
+        searchText[0] = 0;
+        tree.reveal = true;
+    }
     NavigateTextureReference();
     if (deferred != Command::None)
         Execute(std::exchange(deferred, Command::None));

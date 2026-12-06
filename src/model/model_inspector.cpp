@@ -237,21 +237,21 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
         // The material's texture slots, base colour first in stage order; layers above stack onto the base.
         const CMChunkMaterialInfo& info = geometry.materials[index];
         bool baseShown = false;
-        const auto textureRow = [&](const std::string& label, const char* role, const std::string& tooltip, bool base) {
+        const auto textureRow = [&](const std::string& label, const char* role, const std::string& tooltip,
+                                    const CMChunk* target) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(1);
-            ImGuiTreeNodeFlags leaf = ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
-                ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_FramePadding;
-            if (base && materialSelected)
-                leaf |= ImGuiTreeNodeFlags_Selected;
-            if (!base)
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TreeNodeEx(label.c_str(), leaf, "%s", label.c_str());
-            if (!base)
-                ImGui::PopStyleColor();
-            if (ImGui::IsItemClicked())
-                SelectLayer(index, -1);
-            ImGui::SetItemTooltip("%s", tooltip.c_str());
+            if (target)
+            {
+                if (ImGui::TextLink(label.c_str()))
+                    textureLink = target;
+                ImGui::SetItemTooltip("%s\nOpen the package texture", tooltip.c_str());
+            }
+            else
+            {
+                ImGui::TextDisabled("%s", label.c_str());
+                ImGui::SetItemTooltip("%s", tooltip.c_str());
+            }
             ImGui::TableSetColumnIndex(2);
             Info(role);
         };
@@ -260,18 +260,20 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
             const auto& sampler = info.samplers[slot];
             const bool base = !baseShown && info.textureCRC && sampler.crc == info.textureCRC;
             baseShown |= base;
-            const std::string label = base ? TextureLabel(index) : SamplerName(sampler);
+            const auto* target = TextureTarget(sampler.crc);
+            const std::string label = target ? CMChunkResourceHeader(*target->FindChild(GenSub_ResourceHeader)).GetName()
+                                             : SamplerName(sampler);
             ImGui::PushID(int(slot));
             textureRow(label,
                 base ? (material.useRetexture && !material.retexturePath.empty() ? "retexture" : "base")
                      : SamplerRole(label),
                 "Slot " + std::to_string(slot) + ": " + (sampler.sourcePath.empty() ? label : sampler.sourcePath) +
                     (base ? "\nBase colour: layers and retextures apply to this texture." : ""),
-                base);
+                target);
             ImGui::PopID();
         }
         if (info.samplers.empty())
-            textureRow("No textures", "", "This material samples no texture.", true);
+            textureRow("No textures", "", "This material samples no texture.", nullptr);
         ImGui::TreePop();
     }
     ImGui::PopID();
@@ -447,7 +449,14 @@ void ModelPreview::DrawTextureTools(PackageSession& session, GLFWwindow* window,
 {
     const MaterialState& material = materials[index];
     ImGui::SeparatorText("Texture");
-    ImGui::TextWrapped("%s", TextureLabel(index).c_str());
+    if (const auto* target = TextureTarget(geometry.materials[index].textureCRC))
+    {
+        if (ImGui::TextLink(material.packageTexture->GetName().c_str()))
+            textureLink = target;
+        Tooltip("Open this texture in the package tree.");
+    }
+    else
+        ImGui::TextWrapped("%s", TextureLabel(index).c_str());
 
     if (ImGui::RadioButton("Package", !material.useRetexture))
         UsePackageTexture(index);

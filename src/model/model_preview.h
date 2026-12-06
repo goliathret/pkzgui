@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 struct GLFWwindow;
 struct ImVec2;
@@ -24,7 +25,9 @@ public:
     ModelPreview(const ModelPreview&) = delete;
     ModelPreview& operator=(const ModelPreview&) = delete;
 
-    void Update(const PackageSession& session);
+    void Update(const PackageSession& session, bool viewingTexture = false);
+    const CMChunk* TextureTarget(uint32_t samplerCRC) const;
+    const CMChunk* TakeTextureLink(const PackageSession& session);
     void Clear();
     // The 3D view with its overlay controls.
     void Draw();
@@ -84,7 +87,7 @@ public:
     void SetShowSkeleton(bool show);
     std::string GlbExportSummary() const;
 
-    bool IsActive() const { return active; }
+    bool IsActive() const { return active && !browsingTexture; }
     const std::string& Name() const { return name; }
     const std::string& Error() const { return error; }
     const RZGeometry& Geometry() const { return geometry; }
@@ -160,6 +163,9 @@ private:
     size_t SkinBoneCount() const;
 
     SelectionKey shown;
+    bool browsingTexture = false;
+    std::unordered_map<uint32_t, const CMChunk*> textureTargets;
+    const CMChunk* textureLink = nullptr;
     std::optional<CMChunkResourceHeader> shownGeometry;
     std::vector<HiddenMaterialEdit> hiddenEdits;
     bool active = false;

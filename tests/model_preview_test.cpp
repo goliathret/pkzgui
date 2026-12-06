@@ -242,6 +242,38 @@ namespace
         std::puts("PASS: environment selection, texture navigation and retained part after material edits");
     }
 
+    void TextureLinkTests()
+    {
+        auto session = TexturedFixture();
+        auto& material = session.package->rootChunks[0].children.back().children[0];
+        constexpr uint32_t normalCRC = 456;
+        material.data.insert(material.data.begin() + 244 + 140, 140, 0);
+        PutBE32(material.data, 100, 2);
+        PutBE32(material.data, 244 + 140, normalCRC);
+        auto& library = session.package->rootChunks.back().children.front();
+        for (uint32_t language : {31u, 0u})
+        {
+            auto resource = CMChunk::Container(GenSub_Resource, 1);
+            resource.AddChild(CMChunkResourceHeader::Build(normalCRC, 4, language, 0, 0, 0, "normal map"));
+            library.AddChild(std::move(resource));
+        }
+        ModelPreview preview;
+        preview.Update(session);
+        Check(preview.TextureTarget(normalCRC) == &library.children.back() && !preview.TextureTarget(0),
+              "Secondary sampler did not resolve the model's language variant");
+        TextureLayer layer;
+        layer.name = "unsaved colour";
+        preview.AddLayer(0, std::move(layer));
+        session.selected = preview.TextureTarget(preview.Geometry().materials[0].textureCRC);
+        Check(session.selected == &library.children.front(), "Base texture link targeted the wrong chunk");
+        preview.Update(session, true);
+        Check(!preview.IsActive(), "Texture navigation left the model inspector active");
+        session.selected = &material;
+        preview.Update(session);
+        Check(preview.IsActive() && preview.Layers(0).at(0).name == "unsaved colour",
+              "Returning to the linked model discarded the layer stack");
+    }
+
     void MaterialTests()
     {
         auto session = TexturedFixture();
@@ -1088,6 +1120,7 @@ int main(int argc, char**)
         MaterialTests();
         EnvironmentTests();
         ReferenceTests();
+        TextureLinkTests();
         HideMaterialTests();
         return 0;
     }

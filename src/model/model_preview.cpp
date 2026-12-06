@@ -407,15 +407,32 @@ ModelPreview::~ModelPreview()
     Clear();
 }
 
-void ModelPreview::Update(const PackageSession& session)
+void ModelPreview::Update(const PackageSession& session, bool viewingTexture)
 {
     const SelectionKey key = SelectionKey::Of(session);
+    if (viewingTexture && active && key.package == shown.package)
+    {
+        browsingTexture = true;
+        return;
+    }
+    const bool returning = std::exchange(browsingTexture, false);
     if (key == shown)
         return;
     hiddenEdits.erase(std::remove_if(hiddenEdits.begin(), hiddenEdits.end(),
                           [&](const HiddenMaterialEdit& edit) { return edit.package != key.package; }),
         hiddenEdits.end());
-    const bool sameModel = key.SameChunk(shown);
+    bool sameModel = key.SameChunk(shown);
+    if (returning && !sameModel && key.package && key.package == shown.package && shown.chunk)
+    {
+        const auto source = CMChunkResourceHeader::FindOwner(*key.package, *shown.chunk);
+        const auto destination = session.SelectedResource();
+        sameModel = source && destination && source->IsSameResource(*destination);
+        if (sameModel && key.revision == shown.revision)
+        {
+            shown = key;
+            return;
+        }
+    }
     const int previousMaterial = selectedMaterial;
     const size_t previousPart = environmentPart;
     std::vector<std::vector<TextureLayer>> previousLayers;
@@ -504,13 +521,45 @@ void ModelPreview::Load(const PKPackage& package, const CMChunkResourceHeader& r
     if (bytes > kGeometryBudget)
         throw std::runtime_error("Model exceeds the 128 MiB preview budget.");
 
+    // Resolve all slots in one pass, preferring this model's language and quality variant.
+    for (const auto& material : geometry.materials)
+    {
+        if (material.textureCRC)
+            textureTargets.emplace(material.textureCRC, nullptr);
+        for (const auto& sampler : material.samplers)
+            if (sampler.crc)
+                textureTargets.emplace(sampler.crc, nullptr);
+    }
+    package.ForEachChunk([&](const CMChunk& chunk) {
+        const auto* raw = chunk.GetMaskedID() == GenSub_Resource ? chunk.FindChild(GenSub_ResourceHeader) : nullptr;
+        if (!raw)
+            return;
+        const CMChunkResourceHeader header(*raw);
+        auto slot = textureTargets.find(header.GetCRC());
+        if (slot != textureTargets.end() && header.GetResourceType() == kCMResourceType_Texture &&
+            (!slot->second || (header.GetLanguageMask() == resource.GetLanguageMask() &&
+                               header.GetQualityLevel() == resource.GetQualityLevel())))
+            slot->second = &chunk;
+    });
     materials.resize(geometry.materials.size());
     for (size_t i = 0; i < materials.size(); ++i)
-        materials[i].packageTexture = RZTexture::FindHeader(package, geometry.materials[i].textureCRC,
-            resource.GetLanguageMask(), resource.GetQualityLevel());
+        if (const auto* target = TextureTarget(geometry.materials[i].textureCRC))
+            materials[i].packageTexture.emplace(*target->FindChild(GenSub_ResourceHeader));
     if (environment && !geometry.meshes.empty())
         selectedMaterial = int(geometry.meshes[0].material);
     frameOnDraw = true;
+}
+
+const CMChunk* ModelPreview::TextureTarget(uint32_t samplerCRC) const
+{
+    const auto target = textureTargets.find(samplerCRC);
+    return target == textureTargets.end() ? nullptr : target->second;
+}
+
+const CMChunk* ModelPreview::TakeTextureLink(const PackageSession& session)
+{
+    const auto* target = std::exchange(textureLink, nullptr);
+    return SelectionKey::Of(session) == shown ? target : nullptr;
 }
 
 void ModelPreview::SelectEnvironmentPart(size_t part)
@@ -593,6 +642,9 @@ void ModelPreview::Clear()
     selectedBone = -1;
     vertexColorsDirty = true;
     shown = {};
+    browsingTexture = false;
+    textureTargets.clear();
+    textureLink = nullptr;
     shownGeometry.reset();
     environment.reset();
     environmentPart = 0;
