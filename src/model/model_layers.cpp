@@ -119,8 +119,8 @@ void ModelPreview::ApplyLayers(PackageSession& session, size_t index)
     if (SelectionKey::Of(session) != shown || index >= materials.size() || !materials[index].packageTexture)
         throw std::runtime_error("Select a material with a texture in this package first.");
     const CMChunkResourceHeader header = *materials[index].packageTexture;
-    const RZTexture texture = RZTexture::Load(*shown.package, header);
-    ReplaceTexture(session, header, FlattenLayers(index), texture.PreviewWidth(), texture.desc.height);
+    const auto image = FlattenLayers(index);
+    ReplaceTexture(session, header, image, image.width, image.height);
     materials[index].layers.clear();
     LayersChanged(index);
     Log("Layers flattened into " + header.GetName() + ". Save the package to write to disk.");

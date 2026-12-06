@@ -189,9 +189,19 @@ namespace
         Check(session.Save(saveAs.u8string()), "Save As failed");
         Check(reloaded.Load(saveAs.u8string()), "Save As corrupted an existing target");
 
+        ReplaceTexture(session, SelectedTextureHeader(session), (dir / "replacement.png").u8string(), 64, 32);
+        Check(session.Save(source.u8string()) && reloaded.Load(source.u8string()), "Resized texture failed to reload");
+        reloaded.selected = TextureChunk(reloaded);
+        const auto larger = SelectedTexture(reloaded);
+        Check(larger.desc.width == 64 && larger.desc.height == 32 && larger.desc.d3dFormat == original.desc.d3dFormat &&
+              larger.DecodeLevel0().at(0) == 255, "Larger texture dimensions, format or pixels lost");
+        WriteFile(ddsPath, original.ToDds());
+        ReplaceTexture(session, SelectedTextureHeader(session), ddsPath.u8string(), 16, 16);
+        Check(SelectedTexture(session).DecodeLevel0() == original.DecodeLevel0(), "Native-size DDS import failed");
+
         const auto before = session.package->Serialize();
         const bool rejected = Throws([&] {
-            ReplaceTexture(session, SelectedTextureHeader(session), (dir / "replacement.png").u8string(), 32, 16);
+            ReplaceTexture(session, SelectedTextureHeader(session), (dir / "replacement.png").u8string(), 0, 16);
         });
         Check(rejected && before == session.package->Serialize(), "Invalid dimensions modified package");
     }

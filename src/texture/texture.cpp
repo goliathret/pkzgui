@@ -1,5 +1,6 @@
 #include "texture/texture.h"
 #include "platform/platform.h"
+#include "package/package_layout.h"
 #include "render/gl.h"
 #include "ui/widgets.h"
 #include "BaseUtils/BUPng.h"
@@ -28,6 +29,89 @@ namespace
             }
         }
         return rgba;
+    }
+
+    bool PrepareDimensions(RZTexture& texture, uint32_t width, uint32_t height)
+    {
+        auto& desc = texture.desc;
+        if (width == texture.PreviewWidth() && height == desc.height)
+            return false;
+        if (!desc.Is2D())
+            throw std::runtime_error("Cubemaps and volume textures require their original dimensions.");
+        if (!width || !height || width > kMaxTextureSize || height > kMaxTextureSize)
+            throw std::runtime_error("Width and height must be between 1 and 4096.");
+        desc.width = width;
+        desc.height = height;
+        uint32_t maxMips = 1;
+        for (uint32_t side = std::max(width, height); side > 1; side >>= 1)
+            ++maxMips;
+        desc.mipLevels = std::clamp(desc.mipLevels, 1u, maxMips);
+        if (desc.IsPC())
+        {
+            auto image = BUDds::Decode(texture.gpuData);
+            image.width = width;
+            image.height = height;
+            image.levels.clear();
+            for (uint32_t i = 0; i < desc.mipLevels; ++i)
+            {
+                const size_t bytes = image.fourCC ? BUDds::LevelSize(width, height, image.blockBytes)
+                                                  : size_t(width) * height * (image.bitCount / 8);
+                image.levels.push_back({width, height, std::vector<uint8_t>(bytes)});
+                width = std::max(1u, width / 2);
+                height = std::max(1u, height / 2);
+            }
+            texture.gpuData = BUDds::Encode(image);
+        }
+        else
+        {
+            desc.UpdateLowHeader();
+            texture.gpuData.resize(desc.Layout().Total());
+        }
+        return true;
+    }
+
+    void StoreReplacement(PackageSession& session, const CMChunkResourceHeader& header, RZTexture& texture,
+        bool resized)
+    {
+        auto& package = *session.package;
+        if (!resized)
+            texture.Store(package);
+        else
+        {
+            auto* resource = const_cast<CMChunk*>(FindLibraryResource(package, header));
+            auto* post = package.FindRootAtOffset(header.GetDataOffset());
+            auto* data = post ? post->FindChild(Texture_Data) : nullptr;
+            if (!resource || !data)
+                throw std::runtime_error("Cannot find the selected texture's package data.");
+            auto payload = texture.BuildTextureData(package.isLittleEndian).data;
+            if (texture.desc.IsPC())
+            {
+                const uint32_t wrapperSize = uint32_t(texture.gpuData.size() + 4);
+                for (int i = 0; i < 4; ++i)
+                    payload[i] = uint8_t(wrapperSize >> (8 * i));
+            }
+            const uint32_t crc = RZTexture::PostLoadCRC(payload, package.isLittleEndian);
+            auto* libraryHeader = resource->FindChild(GenSub_ResourceHeader);
+            auto* postHeader = post->FindChild(GenSub_ResourceHeader);
+            std::vector<CMChunk*> checksums;
+            for (auto* chunk : {libraryHeader, postHeader})
+                if (chunk && !(texture.desc.IsPC() && chunk->version <= 3 &&
+                               CMChunkResourceHeader(*chunk).GetPostLoadDataCRC() == 0))
+                    checksums.push_back(chunk);
+            data->data.swap(payload);
+            try
+            {
+                RelayoutPackage(package);
+            }
+            catch (...)
+            {
+                data->data.swap(payload);
+                throw;
+            }
+            for (auto* chunk : checksums)
+                CMChunkResourceHeader::SetPostLoadDataCRC(*chunk, crc);
+        }
+        session.MarkEdited("Texture replaced. Save the package to write to disk.", header);
     }
 
     void DrawCheckerboard(const ImVec2& origin, const ImVec2& size)
@@ -114,11 +198,9 @@ void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header
     if (!session.package || header.GetResourceType() != kCMResourceType_Texture)
         throw std::runtime_error("Select a texture first.");
     RZTexture texture = RZTexture::Load(*session.package, header);
-    if (width != texture.PreviewWidth() || height != texture.desc.height)
-        throw std::runtime_error("DDS replacement must keep the texture dimensions.");
+    const bool resized = PrepareDimensions(texture, width, height);
     texture.ReplaceDds(bytes);
-    texture.Store(*session.package);
-    session.MarkEdited("Texture replaced (original format kept). Save the package to write to disk.", header);
+    StoreReplacement(session, header, texture, resized);
 }
 
 void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const BUPng::Image& image,
@@ -129,10 +211,17 @@ void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header
     if (!session.package || header.GetResourceType() != kCMResourceType_Texture)
         throw std::runtime_error("Select a texture first.");
     RZTexture texture = RZTexture::Load(*session.package, header);
-    const auto rgba = ResizeNearest(image, width, height);
-    texture.Reencode(rgba.data(), width, height);
-    texture.Store(*session.package);
-    session.MarkEdited("Texture replaced (original format kept). Save the package to write to disk.", header);
+    if (!image.width || !image.height || uint64_t(image.width) * image.height > image.rgba.size() / 4)
+        throw std::runtime_error("Incomplete replacement image.");
+    const bool resized = PrepareDimensions(texture, width, height);
+    if (image.width == width && image.height == height)
+        texture.Reencode(image.rgba.data(), width, height);
+    else
+    {
+        const auto rgba = ResizeNearest(image, width, height);
+        texture.Reencode(rgba.data(), width, height);
+    }
+    StoreReplacement(session, header, texture, resized);
 }
 
 TexturePreview::~TexturePreview()

@@ -753,7 +753,11 @@ void ModelPreview::ApplyRetexture(PackageSession& session, size_t index)
 
     const CMChunkResourceHeader header = *material.packageTexture;
     const RZTexture texture = RZTexture::Load(*shown.package, header);
-    ReplaceTexture(session, header, material.retexturePath, texture.desc.width, texture.desc.height);
+    const auto image = DecodeTextureImage(bytes);
+    const bool nativeSize = texture.desc.Is2D() && (image.width > texture.desc.width ||
+        image.height > texture.desc.height || BUDds::ReadU32LE(bytes.data()) == BUDds::FourCC('D', 'D', 'S', ' '));
+    ReplaceTexture(session, header, material.retexturePath, nativeSize ? image.width : texture.PreviewWidth(),
+        nativeSize ? image.height : texture.desc.height);
     renderDirty = true;
 }
 

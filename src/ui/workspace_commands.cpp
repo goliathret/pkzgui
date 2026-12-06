@@ -208,9 +208,26 @@ void Workspace::BeginTextureReplacement(ImageFormat format)
 {
     const RZTexture texture = SelectedTexture(session);
     const auto path = PickOpenFile(window, ImageFormatFilter(format), ImageFormatExtension(format));
-    if (!path.empty())
-        replacement = PendingReplacement{
-            path, int(texture.PreviewWidth()), int(texture.desc.height), format == ImageFormat::Dds};
+    if (path.empty())
+        return;
+    int width = int(texture.PreviewWidth()), height = int(texture.desc.height);
+    if (texture.desc.Is2D())
+    {
+        const auto bytes = ReadFile(std::filesystem::u8path(path));
+        if (format == ImageFormat::Dds)
+        {
+            const auto image = BUDds::Decode(bytes);
+            width = int(image.width);
+            height = int(image.height);
+        }
+        else
+        {
+            const auto image = DecodeTextureImage(bytes);
+            width = int(image.width);
+            height = int(image.height);
+        }
+    }
+    replacement = PendingReplacement{path, width, height, format == ImageFormat::Dds};
 }
 
 void Workspace::ApplyTextureReplacement()
