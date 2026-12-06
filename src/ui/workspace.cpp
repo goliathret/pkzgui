@@ -15,6 +15,23 @@ namespace
     constexpr const char* kDiscardChangesPopup = "Open package";
     constexpr const char* kErrorPopup = "Operation failed";
 
+    Command TextureFormatButton(const char* label, Command png, Command bmp, Command dds)
+    {
+        ImGui::PushID(label);
+        if (ImGui::Button(label))
+            ImGui::OpenPopup("Format");
+        Command choice = Command::None;
+        if (ImGui::BeginPopup("Format"))
+        {
+            if (ImGui::MenuItem("PNG...")) choice = png;
+            if (ImGui::MenuItem("BMP...")) choice = bmp;
+            if (ImGui::MenuItem("DDS...")) choice = dds;
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
+        return choice;
+    }
+
     void DrawChunkFields(const CMChunk& chunk)
     {
         FieldRow("Chunk", ToString(chunk.GetIDToEnum()));
@@ -340,6 +357,28 @@ void Workspace::DrawInspectorTitle()
         return;
     }
     const std::string title = resource ? resource->GetName() : ToString(session.selected->GetIDToEnum());
+    if (resource && resource->GetResourceType() == kCMResourceType_Texture)
+    {
+        if (ImGui::BeginTable("Texture header", 2))
+        {
+            ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Actions", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(title.c_str());
+            ImGui::SetItemTooltip("%s", title.c_str());
+            ImGui::TextDisabled("Texture");
+            ImGui::TableNextColumn();
+            ImGui::BeginDisabled(!IsReady() || !texturePreview.IsActive());
+            Execute(TextureFormatButton("Import", Command::ReplaceTexture, Command::ReplaceTextureBmp, Command::ReplaceTextureDds));
+            ImGui::SameLine();
+            Execute(TextureFormatButton("Export", Command::ExtractTexture, Command::ExtractTextureBmp, Command::ExtractTextureDds));
+            ImGui::EndDisabled();
+            ImGui::EndTable();
+        }
+        ImGui::Separator();
+        return;
+    }
     ImGui::TextUnformatted(title.c_str());
     ImGui::SetItemTooltip("%s", title.c_str());
     if (resource)
