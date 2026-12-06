@@ -46,6 +46,7 @@ public:
     void UseRetexture(size_t material);
     void ClearRetexture(size_t material);
     void ApplyRetexture(PackageSession& session, size_t material);
+    void SwapMaterials(PackageSession& session, size_t first, size_t second);
     void ApplyMaterialFlags(PackageSession& session, size_t material, uint32_t flags);
     void SetMaterialHidden(PackageSession& session, size_t material, bool hidden);
     bool MaterialHidden(size_t material) const;

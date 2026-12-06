@@ -761,6 +761,64 @@ void ModelPreview::ApplyRetexture(PackageSession& session, size_t index)
     renderDirty = true;
 }
 
+void ModelPreview::SwapMaterials(PackageSession& session, size_t first, size_t second)
+{
+    if (!shownGeometry || SelectionKey::Of(session) != shown || first >= materials.size() || second >= materials.size())
+        throw std::runtime_error("Select two materials on the current model.");
+    if (first == second)
+        return;
+
+    const auto* library = RZGeometry::FindResource(*session.package, *shownGeometry);
+    const auto* post = session.package->FindRootAtOffset(shownGeometry->GetDataOffset());
+    struct Assignment { CMChunk* chunk; size_t offset; uint32_t value; bool byte; };
+    std::vector<Assignment> changes;
+    auto collect = [&](const CMChunk& chunk) {
+        if (chunk.GetMaskedID() != Geo_GeomMesh)
+            return;
+        if (chunk.data.size() < 48)
+            throw std::runtime_error("Mesh material descriptor is truncated.");
+        size_t at = 0;
+        const uint32_t word = chunk.Read<uint32_t>(at);
+        const bool list = chunk.version == 10;
+        const size_t count = list ? word : 1;
+        if (list && (!count || count > chunk.data.size() - 48))
+            throw std::runtime_error("Invalid mesh material list.");
+        for (size_t i = 0; i < count; ++i)
+        {
+            const uint32_t material = list ? chunk.data[48 + i] : word;
+            if (material != first && material != second)
+                continue;
+            const size_t replacement = material == first ? second : first;
+            if (list && replacement > UINT8_MAX)
+                throw std::runtime_error("Material index exceeds the mesh's byte-sized slot.");
+            changes.push_back({const_cast<CMChunk*>(&chunk), list ? 48 + i : 0, uint32_t(replacement), list});
+        }
+    };
+    if (library)
+        library->ForEachDescendant(collect);
+    if (post && post != library && post->GetMaskedID() == Gen_PostLoadData && shownGeometry->GetDataOffset())
+        post->ForEachDescendant(collect);
+    if (changes.empty())
+        throw std::runtime_error("No mesh uses either material.");
+    for (const auto& change : changes)
+    {
+        if (change.byte)
+            change.chunk->data[change.offset] = uint8_t(change.value);
+        else
+            WriteU32Chunk(*change.chunk, change.offset, change.value);
+    }
+    for (auto& edit : hiddenEdits)
+        if (edit.package == shown.package && edit.resource.IsSameResource(*shownGeometry))
+        {
+            if (edit.hidden.material == first)
+                edit.hidden.material = uint32_t(second);
+            else if (edit.hidden.material == second)
+                edit.hidden.material = uint32_t(first);
+        }
+    session.MarkEdited("Swapped mesh assignments for " + geometry.materials[first].name + " and " +
+        geometry.materials[second].name + ".", *shownGeometry);
+}
+
 void ModelPreview::ApplyMaterialFlags(PackageSession& session, size_t index, uint32_t flags)
 {
     if (!session.package || !SelectionKey::Of(session).SameChunk(shown))

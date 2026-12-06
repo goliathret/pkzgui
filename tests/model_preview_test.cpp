@@ -311,6 +311,14 @@ namespace
                   preview.MaterialMeshCount(1) == 0 && !preview.MaterialHidden(0),
               "Fixture model with an unused material did not load");
 
+        preview.SwapMaterials(session, 0, 1);
+        preview.Update(session);
+        Check(preview.MaterialMeshCount(1) == 1 && preview.MaterialMeshCount(0) == 0,
+              "Swap did not reassign the mesh to the unused material");
+        preview.SwapMaterials(session, 1, 0);
+        preview.Update(session);
+        Check(session.package->Serialize() == original, "Swapping back changed other model bytes");
+
         preview.SetMaterialHidden(session, 0, true);
         preview.Update(session);
         Check(preview.Error().empty() && session.dirty && preview.TriangleCount() == 0 && preview.VertexCount() == 3 &&

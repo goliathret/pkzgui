@@ -407,6 +407,22 @@ void ModelPreview::DrawMaterialProperties(PackageSession& session, GLFWwindow* w
     else
         ImGui::TextWrapped("No mesh draws this material. The game swaps it in at run time.");
 
+    if (shownGeometry && materials.size() > 1 && ImGui::BeginCombo("Swap material with", "Choose material..."))
+    {
+        for (size_t other = 0; other < materials.size(); ++other)
+        {
+            if (other == index)
+                continue;
+            const std::string label = std::to_string(other) + "  " + geometry.materials[other].name;
+            if (ImGui::Selectable(label.c_str()))
+            {
+                try { SwapMaterials(session, index, other); }
+                catch (const std::exception& ex) { session.error = ex.what(); }
+            }
+        }
+        ImGui::EndCombo();
+    }
+
     DrawTextureTools(session, window, index);
     if (!materials[index].layers.empty())
         DrawFlattenActions(session, window, index);
