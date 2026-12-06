@@ -33,6 +33,7 @@ namespace
 
     constexpr MenuItem kFileItems[] = {
         {"Open package...", "Ctrl+O", Command::OpenPackage},
+        {"Merge package...", nullptr, Command::MergePackage},
         {"Save", "Ctrl+S", Command::Save},
         {"Save As...", nullptr, Command::SaveAs},
         kSeparator,

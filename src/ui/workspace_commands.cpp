@@ -28,6 +28,13 @@ void Workspace::Execute(Command command)
         case Command::OpenPackage:
             OpenPackage();
             break;
+        case Command::MergePackage:
+        {
+            const auto path = PickPackage(window);
+            if (!path.empty())
+                session.Merge(path);
+            break;
+        }
         case Command::Save:
             SavePackage(false);
             break;
@@ -82,6 +89,7 @@ void Workspace::UpdateMenus(AppMenu& menu) const
         resource->GetResourceType() == kCMResourceType_Texture;
     const bool audioSelected = ready && audio.has_value();
     menu.SetEnabled(Command::OpenPackage, ready);
+    menu.SetEnabled(Command::MergePackage, ready && hasPackage);
     menu.SetEnabled(Command::Save, ready && hasPackage);
     menu.SetEnabled(Command::SaveAs, ready && hasPackage);
     menu.SetEnabled(Command::ExtractAll, ready && hasPackage);

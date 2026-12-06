@@ -1,5 +1,6 @@
 #include "package/package_session.h"
 #include "platform/platform.h"
+#include "Package/PKPackageBuilder.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -52,6 +53,38 @@ namespace
         }
     }
 
+    void MergeTests(const std::filesystem::path& directory)
+    {
+        PKPackageBuilder builder;
+        builder.packageId = 1;
+        const std::vector<uint8_t> pixels(16 * 16 * 4, 255);
+        for (const auto* name : {"common", "original"})
+            builder.textures.push_back(RZTexture::FromRGBA8(name, pixels.data(), 16, 16));
+        const auto first = (directory / "base.pak").u8string();
+        builder.Build().WriteToFile(first);
+        builder.textures.back() = RZTexture::FromRGBA8("donor", pixels.data(), 16, 16);
+        const auto donor = (directory / "incoming.pkz").u8string();
+        builder.Build().WriteToFile(donor, true);
+
+        PackageSession session;
+        Check(session.Load(first) && session.Merge(donor), "Could not merge a compressed donor");
+        Check(session.dirty && session.path == first && !session.package->wasCompressed, "Merge replaced destination state");
+        const auto destination = (directory / "merged.pak").u8string();
+        Check(session.Save(destination) && session.Load(destination), "Merged package did not round-trip");
+        const auto headers = RZTexture::Headers(*session.package);
+        Check(headers.size() == 3 && headers[2].GetName() == "donor", "Merge lost or duplicated resources");
+        for (const auto& header : headers)
+            Check(RZTexture::Load(*session.package, header).DecodeLevel0() == pixels, "Merged texture offset is stale");
+        const auto before = session.package->Serialize();
+        const auto revision = session.revision;
+        Check(session.Merge(donor) && !session.dirty && revision == session.revision &&
+              session.package->Serialize() == before, "Repeating the merge changed the package");
+        builder.littleEndian = true;
+        builder.Build().WriteToFile(donor);
+        Check(!session.Merge(donor) && !session.dirty && revision == session.revision &&
+              session.package->Serialize() == before, "Incompatible merge modified the destination");
+    }
+
     void FailureTests(PackageSession& session, const std::filesystem::path& directory)
     {
         const PKPackage* previous = session.package.get();
@@ -97,6 +130,7 @@ int main(int argc, char** argv)
         ByteOrderAndCompressionTests(session, directory);
         FailureTests(session, directory);
         BackgroundLoadTests(session, directory);
+        MergeTests(directory);
         std::cout << "Package loading checks passed\n";
         return 0;
     }

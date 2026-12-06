@@ -8,6 +8,7 @@ enum class Command
 {
     None,
     OpenPackage,
+    MergePackage,
     Save,
     SaveAs,
     ExtractAll,

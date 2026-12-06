@@ -22,6 +22,7 @@ struct PackageSession
     bool BeginLoad(const std::string& packagePath);
     void PollLoad();
     bool IsLoading() const { return pending.valid(); }
+    bool Merge(const std::string& sourcePath);
     bool Save(const std::string& destination);
 
     std::optional<CMChunkResourceHeader> SelectedResource() const;

@@ -55,6 +55,7 @@ add_library(pkzgui_lib STATIC
     model/skin_view.cpp
     package/bulk_export.cpp
     package/package_layout.cpp
+    package/package_merge.cpp
     package/package_search.cpp
     package/package_session.cpp
     package/package_sort.cpp
