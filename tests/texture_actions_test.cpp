@@ -205,6 +205,51 @@ namespace
         });
         Check(rejected && before == session.package->Serialize(), "Invalid dimensions modified package");
     }
+    void CheckPostLoadRelocation(const PKPackage& fixture, const std::filesystem::path& directory, bool nested)
+    {
+        PKPackage package = fixture;
+        auto& root = package.rootChunks[0];
+        auto& library = root.children[0];
+        auto post = root.children[1];
+        root.children.pop_back();
+        auto resource = library.children[0];
+        library.AddChild(resource);
+        uint64_t offset = root.SerializedSize();
+        std::vector<CMChunk> posts;
+        for (size_t i = 0; i < 2; ++i)
+        {
+            const CMChunkResourceHeader old(resource.children[0]);
+            auto header = CMChunkResourceHeader::Build(uint32_t(100 + i), old.uiResourceType, old.uiLanguageMask,
+                old.uiQualityLevel, offset, old.uiPostLoadDataCRC, i ? "second" : "first", package.isLittleEndian,
+                old.bWideOffset, old.version);
+            library.children[i].children[0] = post.children[0] = header;
+            posts.push_back(post);
+            offset += post.SerializedSize();
+        }
+        for (auto& item : posts)
+            if (nested)
+                package.rootChunks[0].AddChild(std::move(item));
+            else
+                package.rootChunks.push_back(std::move(item));
+
+        const auto path = (directory / "relocate.pak").u8string();
+        package.WriteToFile(path);
+        PackageSession session;
+        Check(session.Load(path), "Two-texture package failed to load");
+        const auto headers = RZTexture::Headers(*session.package);
+        const auto pixels = RZTexture::Load(*session.package, headers[1]).DecodeLevel0();
+        const BUPng::Image larger{128, 64, std::vector<uint8_t>(128 * 64 * 4, 123)};
+        ReplaceTexture(session, headers[0], larger, larger.width, larger.height);
+        Check(session.Save(path) && session.Load(path), "Could not reopen relocated package");
+        const auto second = RZTexture::Headers(*session.package).at(1);
+        const auto* moved = session.package->FindRootAtOffset(second.GetDataOffset());
+        Check(second.GetDataOffset() > headers[1].GetDataOffset() && moved && moved->GetMaskedID() == Gen_PostLoadData,
+              "Second resource header does not point to its moved PostLoadData");
+        Check(CMChunkResourceHeader(*moved->FindChild(GenSub_ResourceHeader)).IsSameResource(second) &&
+              RZTexture::Load(*session.package, second).DecodeLevel0() == pixels,
+              "Relocation changed the second texture or left a stale post-load header");
+    }
+
     void RecoveredContainerSave(const std::filesystem::path& directory)
     {
         auto fixture = BuildPCFixture(5);
@@ -242,6 +287,12 @@ int main(int argc, char** argv)
             RunRoundTrip(fixture, dir, compressed);
             RunRoundTrip(BuildPCFixture(5), dir, compressed);
             RunRoundTrip(BuildPCFixture(10), dir, compressed);
+        }
+        for (bool nested : {false, true})
+        {
+            CheckPostLoadRelocation(fixture, dir, nested);
+            CheckPostLoadRelocation(BuildPCFixture(5), dir, nested);
+            CheckPostLoadRelocation(BuildPCFixture(10), dir, nested);
         }
         RecoveredContainerSave(dir);
         std::cout << "Texture export, replacement, CRC and save tests passed\n";
