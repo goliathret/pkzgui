@@ -66,10 +66,13 @@ void EditString(PackageSession& session, size_t entry, size_t substring, const s
         return;
     value = std::move(replacement);
     auto rebuilt = strings.BuildTable(table->isLittleEndian, table->HasWideLength());
+    auto& rebuiltData = rebuilt.children[1];
+    if (!table->isLittleEndian && rebuiltData.data.size() % 4 != 0)
+        rebuiltData.Append<uint16_t>(0);
     auto& header = table->FindChild(StringTable_Header)->data;
     auto& data = table->FindChild(StringTable_Data)->data;
     header.swap(rebuilt.children[0].data);
-    data.swap(rebuilt.children[1].data);
+    data.swap(rebuiltData.data);
     try
     {
         RelayoutPackage(*session.package);
@@ -77,7 +80,7 @@ void EditString(PackageSession& session, size_t entry, size_t substring, const s
     catch (...)
     {
         header.swap(rebuilt.children[0].data);
-        data.swap(rebuilt.children[1].data);
+        data.swap(rebuiltData.data);
         throw;
     }
     session.MarkEdited("String updated in " + owner->GetName() + ".", *owner);

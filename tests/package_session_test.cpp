@@ -88,9 +88,9 @@ namespace
 
     void StringTests(const std::filesystem::path& directory)
     {
-        const auto path = (directory / "strings.pkz").u8string();
         for (bool little : {false, true})
         {
+            const auto path = directory / (little ? "strings.pkz" : "strings.pak");
             PKPackageBuilder builder;
             builder.packageId = 3;
             builder.littleEndian = little;
@@ -99,12 +99,24 @@ namespace
             auto& line = table.Add("line", u"Opening");
             line.subs.push_back({0, 1.5f, 3.0f, u"Closing"});
             builder.stringTables.push_back(table);
-            builder.Build().WriteToFile(path, true);
+            const std::vector<uint8_t> pixels(16 * 16 * 4, 255);
+            builder.textures.push_back(RZTexture::FromRGBA8("subtitle-background", pixels.data(), 16, 16));
+            builder.Build().WriteToFile(path.u8string(), little);
             PackageSession session;
-            Check(session.Load(path), "Could not load subtitles");
+            Check(session.Load(path.u8string()), "Could not load subtitles");
+            const auto originalOffset = RZTexture::Headers(*session.package).at(0).GetDataOffset();
+            Check(originalOffset % 4 == 0, "Fixture texture post-load chunk should start aligned");
             session.selected = session.package->FindChunkIf([](const CMChunk& c) { return c.GetMaskedID() == StringTable_Data; });
             EditString(session, 0, 1, u8"Fin — 日本語 🌍");
-            Check(session.dirty && session.Save(path) && session.Load(path), "Subtitle edit did not save");
+            Check(session.dirty && session.Save(path.u8string()) && session.Load(path.u8string()), "Subtitle edit did not save");
+            PKPackage saved;
+            saved.ReadFromMemoryAutoEndian(ReadFile(path));
+            const auto texture = RZTexture::Headers(saved).at(0);
+            const auto movedOffset = texture.GetDataOffset();
+            Check(movedOffset != originalOffset, "Subtitle edit did not move the texture post-load chunk");
+            if (!little)
+                Check(movedOffset % 4 == 0, "Subtitle edit misaligned the Xbox texture post-load chunk");
+            Check(RZTexture::Load(saved, texture).DecodeLevel0() == pixels, "Subtitle edit left a stale texture offset");
             session.selected = session.package->FindChunkIf([](const CMChunk& c) { return c.FindChild(StringTable) != nullptr; });
             const auto edited = ReadStrings(*SelectedStringTable(session)).entries.at(0);
             Check(edited.nameCRC == table.entries[0].nameCRC && edited.subs.size() == 2 &&
