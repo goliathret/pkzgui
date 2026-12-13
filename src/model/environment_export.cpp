@@ -2,6 +2,8 @@
 #include "model/gltf_export.h"
 #include "package/package_layout.h"
 #include <cmath>
+#include <cctype>
+#include "BaseUtils/BUPng.h"
 #include <iterator>
 #include <unordered_map>
 
@@ -99,11 +101,57 @@ size_t ExportEnvironmentGlb(const std::string& path, const PKPackage& package,
         if (!used[i])
             continue;
         const auto& material = geometry.materials[i];
-        const auto texture = RZTexture::FindHeader(package, material.textureCRC, header.GetLanguageMask(),
-            header.GetQualityLevel());
+        const auto findTexture = [&](uint32_t crc) {
+            return RZTexture::FindHeader(package, crc, header.GetLanguageMask(), header.GetQualityLevel());
+        };
+        const auto texture = findTexture(material.textureCRC);
+        const auto emissiveName = [](const CMChunkMaterialInfo::Sampler& sampler) {
+            auto path = sampler.sourcePath;
+            std::transform(path.begin(), path.end(), path.begin(),
+                [](unsigned char c) { return char(std::tolower(c)); });
+            const auto stemEnd = path.find_first_of("[.", path.find_last_of("\\/") + 1);
+            return stemEnd >= 3 && stemEnd != std::string::npos && path.compare(stemEnd - 3, 3, "_em") == 0;
+        };
+        const auto isEmission = [&](const CMChunkMaterialInfo::Sampler& sampler) {
+            if (!emissiveName(sampler) || !sampler.crc)
+                return false;
+            // The mesh supplies its base stage's UV set. Keep textures that use the same set.
+            const size_t slot = size_t(&sampler - material.samplers.data());
+            return std::none_of(material.stages.begin(), material.stages.end(), [&](const auto& stage) {
+                return stage.sampler == slot && stage.uvSet != material.uvSet;
+            });
+        };
+        const auto emissive = std::find_if(material.samplers.begin(), material.samplers.end(), isEmission);
+        const bool baseEmits = emissive != material.samplers.end() && emissive->crc == material.textureCRC;
+        const bool additive = !material.stages.empty() &&
+            material.stages.front().blendMode == CMChunkMaterialInfo::Stage::kAdd;
         if (texture)
             if (auto image = LoadGlbTexture(package, *texture, material.name, i))
+            {
+                if (baseEmits && additive)
+                {
+                    auto rgba = BUPng::Decode(image->pngBytes);
+                    bool hasAlpha = false;
+                    for (size_t p = 3; p < rgba.rgba.size(); p += 4)
+                        hasAlpha |= rgba.rgba[p] != 255;
+                    // glTF uses alpha-over. Use brightness as coverage for opaque additive masks.
+                    if (!hasAlpha)
+                    {
+                        for (size_t p = 0; p < rgba.rgba.size(); p += 4)
+                            rgba.rgba[p + 3] = std::max({rgba.rgba[p], rgba.rgba[p + 1], rgba.rgba[p + 2]});
+                        image->pngBytes = BUPng::EncodeRGBA8(rgba.rgba.data(), rgba.width, rgba.height);
+                    }
+                }
                 textures.push_back(std::move(*image));
+            }
+        if (emissive != material.samplers.end() &&
+            (baseEmits || (material.flags & CMChunkMaterialInfo::kFlagEmissive)))
+            if (const auto glow = findTexture(emissive->crc))
+                if (auto image = LoadGlbTexture(package, *glow, material.name + " emission", i))
+                {
+                    image->emissive = true;
+                    textures.push_back(std::move(*image));
+                }
     }
     ExportStaticSceneGlb(path, geometry, textures, meshes, nodes);
     return placed;

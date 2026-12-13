@@ -353,6 +353,7 @@ static void WriteGeometryGlb(const std::string& path,
     Builder b;
 
     std::unordered_map<size_t, int> matToTex;
+    std::unordered_map<size_t, int> matToEmission;
     struct ImageView
     {
         size_t offset;
@@ -367,38 +368,58 @@ static void WriteGeometryGlb(const std::string& path,
             continue;
         const size_t off = b.bin.appendBytes(img.pngBytes);
         imageViews.push_back({off, img.pngBytes.size(), img.name, img.materialIndex});
-        matToTex[img.materialIndex] = int(imageViews.size() - 1);
+        (img.emissive ? matToEmission : matToTex)[img.materialIndex] = int(imageViews.size() - 1);
     }
 
+    bool hasEmissiveStrength = false;
     const size_t materialCount = std::max(geometry.materials.size(), size_t(1));
     for (size_t mi = 0; mi < materialCount; ++mi)
     {
-        const bool hasMat = mi < geometry.materials.size();
-        const std::string matName = hasMat ? geometry.materials[mi].name : ("mat_" + std::to_string(mi));
+        const auto* material = mi < geometry.materials.size() ? &geometry.materials[mi] : nullptr;
+        const auto* stage = material && !material->stages.empty() ? &material->stages.front() : nullptr;
+        const auto base = matToTex.find(mi);
+        const auto emission = matToEmission.find(mi);
+        const bool additive = !nodes.empty() && stage && stage->blendMode == CMChunkMaterialInfo::Stage::kAdd;
+        const bool blend = additive || (!nodes.empty() && stage && material->header.alphaRef > 0 &&
+            stage->color[3] < 1.0f);
+        const auto matName = material ? material->name : "mat_" + std::to_string(mi);
+        const auto color = [](float value) { return JFloat(std::clamp(value, 0.f, 1.f)); };
         std::ostringstream mj;
         mj << "{\"name\":" << JStr(matName) << ",\"doubleSided\":true"
             << ",\"pbrMetallicRoughness\":{\"metallicFactor\":0,\"roughnessFactor\":0.8";
-        if (hasMat)
+        if (material)
         {
-            const float* c = geometry.materials[mi].color;
-            mj << ",\"baseColorFactor\":[" << JFloat(c[0]) << ',' << JFloat(c[1]) << ','
-                << JFloat(c[2]) << ",1]";
+            const float* c = material->color;
+            const bool emissionOnly = additive && emission != matToEmission.end();
+            mj << ",\"baseColorFactor\":[" << color(emissionOnly ? 0.f : c[0]) << ','
+                << color(emissionOnly ? 0.f : c[1]) << ',' << color(emissionOnly ? 0.f : c[2]) << ','
+                << color(blend ? stage->color[3] : 1.f) << ']';
         }
-        auto it = matToTex.find(mi);
-        if (it != matToTex.end())
-            mj << ",\"baseColorTexture\":{\"index\":" << it->second << '}';
+        if (base != matToTex.end())
+            mj << ",\"baseColorTexture\":{\"index\":" << base->second << '}';
         mj << '}';
-        if (hasMat)
+        if (blend)
+            mj << ",\"alphaMode\":\"BLEND\"";
+        else if (material)
         {
-            const std::string& n = geometry.materials[mi].name;
-            const auto lower = [](std::string s) {
-                for (char& c : s)
-                    c = char(std::tolower(unsigned(c)));
-                return s;
-                };
-            const std::string ln = lower(n);
-            if (ln.find("_da") != std::string::npos || ln.find("alphatest") != std::string::npos)
-                mj << ",\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5";
+            std::string name = material->name;
+            for (char& c : name)
+                c = char(std::tolower(static_cast<unsigned char>(c)));
+            if ((!nodes.empty() && material->header.alphaRef) ||
+                name.find("_da") != std::string::npos || name.find("alphatest") != std::string::npos)
+                mj << ",\"alphaMode\":\"MASK\",\"alphaCutoff\":"
+                   << JFloat(material->header.alphaRef ? material->header.alphaRef / 255.f : 0.5f);
+        }
+        if (emission != matToEmission.end())
+        {
+            const float strength = material ? std::max(1.f, material->header.emissiveIntensity) : 1.f;
+            mj << ",\"emissiveTexture\":{\"index\":" << emission->second << "},\"emissiveFactor\":[1,1,1]";
+            if (strength > 1.f)
+            {
+                mj << ",\"extensions\":{\"KHR_materials_emissive_strength\":{\"emissiveStrength\":"
+                   << JFloat(strength) << "}}";
+                hasEmissiveStrength = true;
+            }
         }
         mj << '}';
         b.materialJson.push_back(mj.str());
@@ -435,7 +456,20 @@ static void WriteGeometryGlb(const std::string& path,
         int normAccIndex = -1;
         if (mesh.normals.size() >= vc * 3)
         {
-            const size_t off = b.bin.append(mesh.normals.data(), vc * 3);
+            std::vector<float> normals(mesh.normals.begin(), mesh.normals.begin() + vc * 3);
+            for (size_t v = 0; v < normals.size(); v += 3)
+            {
+                const float length = std::hypot(normals[v], normals[v + 1], normals[v + 2]);
+                if (length > 0.f && std::isfinite(length))
+                    for (size_t axis = 0; axis < 3; ++axis)
+                        normals[v + axis] /= length;
+                else
+                {
+                    normals[v] = normals[v + 2] = 0.f;
+                    normals[v + 1] = 1.f;
+                }
+            }
+            const size_t off = b.bin.append(normals.data(), normals.size());
             normAccIndex = b.addAccessor(off, vc, 12, 5126, "VEC3", 34962).index;
         }
 
@@ -810,6 +844,8 @@ static void WriteGeometryGlb(const std::string& path,
         << "\"bufferViews\":" << views.str() << ','
         << "\"buffers\":[{\"byteLength\":" << b.bin.bytes.size() << "}]";
 
+    if (hasEmissiveStrength)
+        root << ",\"extensionsUsed\":[\"KHR_materials_emissive_strength\"]";
     if (!imageViews.empty())
     {
         root << ",\"images\":" << images.str();

@@ -14,6 +14,7 @@ struct GlbTextureImage
     std::string name;
     std::vector<uint8_t> pngBytes;
     size_t materialIndex = 0;
+    bool emissive = false;
 };
 
 std::optional<GlbTextureImage> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,

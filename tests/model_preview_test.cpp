@@ -247,6 +247,12 @@ namespace
     {
         auto session = EnvironmentFixture();
         auto& render = session.package->rootChunks[0].children[1];
+        auto& material = render.FindChild(RenderOctree_MaterialList)->children[0].data;
+        constexpr size_t samplerPath = CMChunkMaterialInfo::kHeaderSize + 12;
+        constexpr size_t firstStage = CMChunkMaterialInfo::kHeaderSize + CMChunkMaterialInfo::kSamplerSize;
+        const char emissivePath[] = "fixture_EM[Hi].dds";
+        std::memcpy(material.data() + samplerPath, emissivePath, sizeof(emissivePath));
+        material[firstStage + 22] = CMChunkMaterialInfo::Stage::kAdd;
         PutBE32(render.FindChild(RenderOctree_Obj)->data, 20, 0x00010000);
         auto instances = CMChunk::Leaf(RenderOctree_Instances, 6, {});
         for (float x : {3.f, 6.f})
@@ -270,6 +276,9 @@ namespace
             Check(node != std::string::npos, "Instances lost their transform or failed to share the prop mesh");
         }
         Check(json.find("Baked - fixture") != std::string::npos, "Baked geometry was not exported");
+        Check(json.find("\"alphaMode\":\"BLEND\"") != std::string::npos &&
+              json.find("\"emissiveTexture\":") != std::string::npos,
+              "Additive environment texture lost transparency or emission");
         PutBE32(render.FindChild(RenderOctree_Instances)->data, 88, 20);
         Check(Throws([&] { ExportEnvironmentGlb(path.u8string(), *session.package, header, environment); }),
               "Bad object offset was accepted");
