@@ -54,7 +54,7 @@ uint64_t ChunkSorter::Index(const PackageSession& session, const CMChunk& chunk)
     entry.id = chunk.GetMaskedID();
     if (const auto resource = ResourceOf(chunk))
     {
-        entry.type = Lowercase(resource->GetResourceTypeName());
+        entry.type = Lowercase(PackageResourceTypeName(*resource));
         entry.id = resource->GetCRC();
         entry.edited = session.EditStamp(*resource);
     }

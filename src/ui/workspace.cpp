@@ -46,7 +46,8 @@ namespace
     void DrawResourceFields(const CMChunkResourceHeader& header)
     {
         FieldRow("name", header.GetName());
-        FieldRow("type", header.GetResourceTypeName());
+        FieldRow("type", PackageResourceTypeName(header));
+        FieldRow("type ID", HexString(header.GetRawResourceType()));
         FieldRow("crc", HexString(header.GetCRC()));
         FieldRow("languageMask", HexString(header.GetLanguageMask()));
         FieldRow("qualityLevel", std::to_string(header.GetQualityLevel()));
@@ -383,7 +384,7 @@ void Workspace::DrawInspectorTitle()
     ImGui::SetItemTooltip("%s", title.c_str());
     if (resource)
     {
-        std::string type = resource->GetResourceTypeName();
+        std::string type = PackageResourceTypeName(*resource);
         if (type.rfind("kCMResourceType_", 0) == 0)
             type.erase(0, 16);
         ImGui::SameLine();

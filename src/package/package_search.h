@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+std::string PackageResourceTypeName(const CMChunkResourceHeader& resource);
 std::string PackageChunkLabel(const CMChunk& chunk);
 
 class PackageSearch

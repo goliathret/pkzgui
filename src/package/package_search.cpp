@@ -37,6 +37,23 @@ namespace
     }
 } // namespace
 
+std::string PackageResourceTypeName(const CMChunkResourceHeader& resource)
+{
+    // These scene resource IDs are named in the Edge of Time Xbox 360 schema.
+    if (!resource.isLittleEndian)
+        switch (resource.GetRawResourceType())
+        {
+        case 0x101: return "GameObj";
+        case 0x102: return "Obj3D";
+        case 0x103: return "Emitter";
+        case 0x104: return "Light";
+        case 0x105: return "Camera";
+        case 0x106: return "Zone";
+        case 0x107: return "BSpline";
+        }
+    return resource.GetResourceTypeName();
+}
+
 std::string PackageChunkLabel(const CMChunk& chunk)
 {
     if (chunk.GetMaskedID() == GenSub_Resource)
@@ -67,7 +84,8 @@ void PackageSearch::IndexChunk(const CMChunk& chunk, const std::string& path)
     if (const auto resource = ReadResourceHeader(chunk))
     {
         text +=
-            " " + resource->GetName() + " " + resource->GetResourceTypeName() + " " + Hex(resource->GetCRC());
+            " " + resource->GetName() + " " + PackageResourceTypeName(*resource) + " " +
+            Hex(resource->GetRawResourceType()) + " " + Hex(resource->GetCRC());
     }
     entries.push_back({&chunk, label, path, Lowercase(std::move(text))});
 
