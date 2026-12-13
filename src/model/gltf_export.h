@@ -26,3 +26,22 @@ void ExportGeometryGlb(const std::string& path,
     const RZGeometrySkin* skin = nullptr,
     const RZHAnim* clip = nullptr,
     float sampleHz = 30.0f);
+
+
+struct GlbMeshRange
+{
+    std::string name;
+    size_t firstPrimitive;
+    size_t primitiveCount;
+};
+
+struct GlbSceneNode
+{
+    std::string name;
+    size_t mesh;
+    std::optional<BUMatrix> transform;
+};
+
+void ExportStaticSceneGlb(const std::string& path, const RZGeometry& geometry,
+    const std::vector<GlbTextureImage>& textures, const std::vector<GlbMeshRange>& meshes,
+    const std::vector<GlbSceneNode>& nodes);

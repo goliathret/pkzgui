@@ -151,7 +151,7 @@ private:
     void DrawMaterialFlags(PackageSession& session, size_t material);
     void DrawLayerProperties(PackageSession& session, GLFWwindow* window, size_t material);
     void DrawFlattenActions(PackageSession& session, GLFWwindow* window, size_t material);
-    void DrawGeometryIO(GLFWwindow* window);
+    void DrawGeometryIO(PackageSession& session, GLFWwindow* window);
     void Log(std::string message);
     void InitializeAnimations(const PKPackage& package, const CMChunkResourceHeader& resource);
     void ApplyAnimation();

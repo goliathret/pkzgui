@@ -1,4 +1,5 @@
 #include "model/model_preview.h"
+#include "model/environment_export.h"
 #include "platform/platform.h"
 #include "render/gl.h"
 #include "texture/texture.h"
@@ -240,6 +241,38 @@ namespace
         Check(Throws([&] { preview.SelectEnvironmentPart(99999); }) && preview.Name() == partName,
               "Invalid environment part changed the preview");
         std::puts("PASS: environment selection, texture navigation and retained part after material edits");
+    }
+
+    void EnvironmentExportTests()
+    {
+        auto session = EnvironmentFixture();
+        auto& render = session.package->rootChunks[0].children[1];
+        PutBE32(render.FindChild(RenderOctree_Obj)->data, 20, 0x00010000);
+        auto instances = CMChunk::Leaf(RenderOctree_Instances, 6, {});
+        for (float x : {3.f, 6.f})
+        {
+            for (float value : {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, x, 2.f, 4.f, 1.f})
+                instances.Append(value);
+            instances.data.resize(instances.data.size() + 76, 0);
+        }
+        render.AddChild(std::move(instances));
+        const auto header = *session.SelectedResource();
+        const auto environment = RZEnvironment::Load(*session.package, header);
+        const auto path = std::filesystem::temp_directory_path() / "pkzgui-environment-test.glb";
+        Check(ExportEnvironmentGlb(path.u8string(), *session.package, header, environment) == 2,
+              "Environment export dropped instances");
+        const auto bytes = ReadFile(path);
+        std::filesystem::remove(path);
+        const std::string json(bytes.begin() + 20, bytes.begin() + 20 + BUDds::ReadU32LE(bytes.data() + 12));
+        for (const auto* matrix : {"[1,0,0,0,0,1,0,0,0,0,1,0,3,2,4,1]", "[1,0,0,0,0,1,0,0,0,0,1,0,6,2,4,1]"})
+        {
+            const auto node = json.find(std::string("\"mesh\":1,\"matrix\":") + matrix);
+            Check(node != std::string::npos, "Instances lost their transform or failed to share the prop mesh");
+        }
+        Check(json.find("Baked - fixture") != std::string::npos, "Baked geometry was not exported");
+        PutBE32(render.FindChild(RenderOctree_Instances)->data, 88, 20);
+        Check(Throws([&] { ExportEnvironmentGlb(path.u8string(), *session.package, header, environment); }),
+              "Bad object offset was accepted");
     }
 
     void TextureLinkTests()
@@ -1120,6 +1153,7 @@ int main(int argc, char**)
         MaterialTests();
         EnvironmentTests();
         ReferenceTests();
+        EnvironmentExportTests();
         TextureLinkTests();
         HideMaterialTests();
         return 0;

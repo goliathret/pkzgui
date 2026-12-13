@@ -12,21 +12,54 @@
 namespace
 {
 
+    size_t Utf8Length(const std::string& text, size_t start)
+    {
+        const auto lead = uint8_t(text[start]);
+        const size_t bytes = lead < 0xC2 ? 0 : lead <= 0xDF ? 2 : lead <= 0xEF ? 3 : lead <= 0xF4 ? 4 : 0;
+        if (!bytes || bytes > text.size() - start)
+            return 0;
+        for (size_t i = 1; i < bytes; ++i)
+            if ((uint8_t(text[start + i]) & 0xC0) != 0x80)
+                return 0;
+        const auto second = uint8_t(text[start + 1]);
+        if ((lead == 0xE0 && second < 0xA0) || (lead == 0xED && second >= 0xA0) ||
+            (lead == 0xF0 && second < 0x90) || (lead == 0xF4 && second >= 0x90))
+            return 0;
+        return bytes;
+    }
+
     std::string JStr(const std::string& s)
     {
+        static constexpr uint16_t windows1252[] = {
+            0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+            0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+            0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+            0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+        };
         std::string o = "\"";
-        for (unsigned char c : s)
+        for (size_t i = 0; i < s.size();)
         {
+            const auto c = uint8_t(s[i]);
+            if (c >= 0x80)
+                if (const size_t width = Utf8Length(s, i))
+                {
+                    o.append(s, i, width);
+                    i += width;
+                    continue;
+                }
             if (c == '"' || c == '\\')
                 o += '\\';
-            if (c < 0x20)
+            if (c < 0x20 || c >= 0x80)
             {
+                // Retail asset names can contain Windows-1252 bytes (e.g. "Foncé").
+                const unsigned codepoint = c >= 0x80 && c < 0xA0 ? windows1252[c - 0x80] : c;
                 char buf[8];
-                std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+                std::snprintf(buf, sizeof(buf), "\\u%04x", codepoint);
                 o += buf;
             }
             else
                 o += char(c);
+            ++i;
         }
         return o + '"';
     }
@@ -304,13 +337,15 @@ namespace
 
 }
 
-void ExportGeometryGlb(const std::string& path,
+static void WriteGeometryGlb(const std::string& path,
     const RZGeometry& geometry,
     const std::vector<GlbTextureImage>& textures,
     const RZHierarchy* skeleton,
     const RZGeometrySkin* skin,
     const RZHAnim* clip,
-    float sampleHz)
+    float sampleHz,
+    const std::vector<GlbMeshRange>& meshes,
+    const std::vector<GlbSceneNode>& nodes)
 {
     if (geometry.meshes.empty())
         throw std::runtime_error("No meshes to export.");
@@ -369,6 +404,7 @@ void ExportGeometryGlb(const std::string& path,
         b.materialJson.push_back(mj.str());
     }
 
+    b.meshPrimJson.resize(geometry.meshes.size());
     for (size_t mi = 0; mi < geometry.meshes.size(); ++mi)
     {
         const RZGeometry::Mesh& mesh = geometry.meshes[mi];
@@ -444,10 +480,8 @@ void ExportGeometryGlb(const std::string& path,
         if (weightsAcc >= 0)
             pj << ",\"WEIGHTS_0\":" << weightsAcc;
         pj << "},\"indices\":" << idxAcc << ",\"material\":" << matIdx << '}';
-        b.meshPrimJson.push_back(pj.str());
+        b.meshPrimJson[mi] = pj.str();
     }
-    if (b.meshPrimJson.empty())
-        throw std::runtime_error("No exportable primitives.");
 
     std::vector<int> sceneRoots;
     if (skeleton && !skeleton->bones.empty())
@@ -518,6 +552,21 @@ void ExportGeometryGlb(const std::string& path,
         }
         sceneRoots.push_back(b.meshNodeIndex);
         b.skinIndex = 0;
+    }
+    else if (!nodes.empty())
+    {
+        for (const auto& node : nodes)
+        {
+            if (node.mesh >= meshes.size())
+                throw std::runtime_error("Scene node refers to a missing mesh.");
+            std::ostringstream json;
+            json << "{\"name\":" << JStr(node.name) << ",\"mesh\":" << node.mesh;
+            if (node.transform)
+                json << ",\"matrix\":" << JMatrix(*node.transform);
+            json << '}';
+            sceneRoots.push_back(int(b.nodeJson.size()));
+            b.nodeJson.push_back(json.str());
+        }
     }
     else
     {
@@ -701,25 +750,43 @@ void ExportGeometryGlb(const std::string& path,
     }
     mats << ']';
 
-    std::ostringstream prims;
-    prims << '[';
-    for (size_t i = 0; i < b.meshPrimJson.size(); ++i)
+    std::ostringstream meshJson;
+    meshJson << '[';
+    for (size_t i = 0; i < meshes.size(); ++i)
     {
+        const auto& mesh = meshes[i];
+        if (mesh.firstPrimitive > b.meshPrimJson.size() ||
+            mesh.primitiveCount > b.meshPrimJson.size() - mesh.firstPrimitive)
+            throw std::runtime_error("Invalid scene mesh range.");
         if (i)
-            prims << ',';
-        prims << b.meshPrimJson[i];
+            meshJson << ',';
+        meshJson << "{\"name\":" << JStr(mesh.name) << ",\"primitives\":[";
+        bool first = true;
+        for (size_t j = 0; j < mesh.primitiveCount; ++j)
+        {
+            const auto& primitive = b.meshPrimJson[mesh.firstPrimitive + j];
+            if (primitive.empty())
+                continue;
+            if (!first)
+                meshJson << ',';
+            meshJson << primitive;
+            first = false;
+        }
+        if (first)
+            throw std::runtime_error("No exportable primitives in " + mesh.name);
+        meshJson << "]}";
     }
-    prims << ']';
+    meshJson << ']';
 
-    std::ostringstream nodes;
-    nodes << '[';
+    std::ostringstream nodeJson;
+    nodeJson << '[';
     for (size_t i = 0; i < b.nodeJson.size(); ++i)
     {
         if (i)
-            nodes << ',';
-        nodes << b.nodeJson[i];
+            nodeJson << ',';
+        nodeJson << b.nodeJson[i];
     }
-    nodes << ']';
+    nodeJson << ']';
 
     std::ostringstream sceneNodes;
     sceneNodes << '[';
@@ -736,8 +803,8 @@ void ExportGeometryGlb(const std::string& path,
         << "\"asset\":{\"version\":\"2.0\",\"generator\":\"pkzgui gltf_export\"},"
         << "\"scene\":0,"
         << "\"scenes\":[{\"nodes\":" << sceneNodes.str() << "}],"
-        << "\"nodes\":" << nodes.str() << ','
-        << "\"meshes\":[{\"name\":" << JStr(geometry.name) << ",\"primitives\":" << prims.str() << "}],"
+        << "\"nodes\":" << nodeJson.str() << ','
+        << "\"meshes\":" << meshJson.str() << ','
         << "\"materials\":" << mats.str() << ','
         << "\"accessors\":" << accJson.str() << ','
         << "\"bufferViews\":" << views.str() << ','
@@ -774,6 +841,23 @@ void ExportGeometryGlb(const std::string& path,
     root << '}';
 
     WriteGlb(path, root.str(), b.bin.bytes);
+}
+
+void ExportGeometryGlb(const std::string& path, const RZGeometry& geometry,
+    const std::vector<GlbTextureImage>& textures, const RZHierarchy* skeleton,
+    const RZGeometrySkin* skin, const RZHAnim* clip, float sampleHz)
+{
+    WriteGeometryGlb(path, geometry, textures, skeleton, skin, clip, sampleHz,
+        {{geometry.name, 0, geometry.meshes.size()}}, {});
+}
+
+void ExportStaticSceneGlb(const std::string& path, const RZGeometry& geometry,
+    const std::vector<GlbTextureImage>& textures, const std::vector<GlbMeshRange>& meshes,
+    const std::vector<GlbSceneNode>& nodes)
+{
+    if (meshes.empty() || nodes.empty())
+        throw std::runtime_error("No scene meshes to export.");
+    WriteGeometryGlb(path, geometry, textures, nullptr, nullptr, nullptr, 0.f, meshes, nodes);
 }
 
 std::optional<GlbTextureImage> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,

@@ -1,6 +1,7 @@
 // The model's part of the inspector: rows for the Fields tab, the material / texture layer stack for the Layers
 // tab, and the Properties panel for what the stack has selected.
 #include "model/model_preview.h"
+#include "model/environment_export.h"
 #include "platform/platform.h"
 #include "texture/texture.h"
 #include "ui/widgets.h"
@@ -382,7 +383,7 @@ void ModelPreview::DrawProperties(PackageSession& session, GLFWwindow* window)
                 DrawMaterialProperties(session, window, index);
         }
         if (InspectorSection("Model export"))
-            DrawGeometryIO(window);
+            DrawGeometryIO(session, window);
     }
     catch (const std::exception& ex)
     {
@@ -607,7 +608,7 @@ void ModelPreview::DrawLayerProperties(PackageSession& session, GLFWwindow* wind
     DrawFlattenActions(session, window, index);
 }
 
-void ModelPreview::DrawGeometryIO(GLFWwindow* window)
+void ModelPreview::DrawGeometryIO(PackageSession& session, GLFWwindow* window)
 {
     const bool canExport = !geometry.meshes.empty();
     const float half = HalfWidth();
@@ -618,6 +619,31 @@ void ModelPreview::DrawGeometryIO(GLFWwindow* window)
     const bool exportGlb = ImGui::Button("glTF (.glb)...", ImVec2(-1, 0));
     Tooltip(GlbExportSummary().c_str());
     ImGui::EndDisabled();
+    if (environment)
+    {
+        const bool exportArea = ImGui::Button("Export entire environment (.glb)...", ImVec2(-1, 0));
+        Tooltip("Export baked geometry and placed render-octree props using their original transforms.");
+        if (exportArea)
+        {
+            try
+            {
+                const auto path = PickSaveFile(window, "glTF binary", "glb",
+                    SanitizeFileName(environment->name) + "_environment.glb");
+                if (!path.empty())
+                {
+                    const auto header = session.SelectedResource();
+                    if (!header || !session.package)
+                        throw std::runtime_error("Select an environment first.");
+                    const auto instances = ExportEnvironmentGlb(path, *session.package, *header, *environment);
+                    Log("Exported entire environment with " + std::to_string(instances) + " placed props to " + path);
+                }
+            }
+            catch (const std::exception& ex)
+            {
+                session.error = ex.what();
+            }
+        }
+    }
     if (animationSkin)
     {
         const std::string rigLabel =
