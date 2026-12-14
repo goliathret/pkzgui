@@ -220,7 +220,7 @@ void Workspace::BeginTextureReplacement(ImageFormat format)
     if (path.empty())
         return;
     int width = int(texture.PreviewWidth()), height = int(texture.desc.height);
-    if (texture.desc.Is2D())
+    if (texture.desc.Is2D() && !texture.desc.UsesSplitMipLayout())
     {
         const auto bytes = ReadFile(std::filesystem::u8path(path));
         if (format == ImageFormat::Dds)

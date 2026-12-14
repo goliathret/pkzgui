@@ -450,7 +450,7 @@ void ModelPreview::Update(const PackageSession& session, bool viewingTexture)
             return;
         const uint32_t type = resource->GetResourceType();
         if (type != kCMResourceType_Geometry && type != kCMResourceType_Hierarchy &&
-            type != kCMResourceType_Environment)
+            !RZEnvironment::IsEnvironment(*resource))
             return;
         active = true;
         name = resource->GetName();
@@ -499,7 +499,7 @@ void ModelPreview::Update(const PackageSession& session, bool viewingTexture)
 
 void ModelPreview::Load(const PKPackage& package, const CMChunkResourceHeader& resource)
 {
-    if (resource.GetResourceType() == kCMResourceType_Environment)
+    if (RZEnvironment::IsEnvironment(resource))
     {
         environment = RZEnvironment::Load(package, resource);
         environmentPart = 0;
@@ -827,23 +827,25 @@ void ModelPreview::SwapMaterials(PackageSession& session, size_t first, size_t s
     auto collect = [&](const CMChunk& chunk) {
         if (chunk.GetMaskedID() != Geo_GeomMesh)
             return;
-        if (chunk.data.size() < 48)
+        constexpr size_t descriptorSize = PKZFormat::kMeshDescriptorSize;
+        if (chunk.data.size() < descriptorSize)
             throw std::runtime_error("Mesh material descriptor is truncated.");
         size_t at = 0;
         const uint32_t word = chunk.Read<uint32_t>(at);
-        const bool list = chunk.version == 10;
+        const bool list = PKZFormat::HasMeshMaterialList(chunk.version, chunk.isLittleEndian);
         const size_t count = list ? word : 1;
-        if (list && (!count || count > chunk.data.size() - 48))
+        if (list && (!count || count > chunk.data.size() - descriptorSize))
             throw std::runtime_error("Invalid mesh material list.");
         for (size_t i = 0; i < count; ++i)
         {
-            const uint32_t material = list ? chunk.data[48 + i] : word;
+            const size_t offset = list ? descriptorSize + i : 0;
+            const uint32_t material = list ? chunk.data[offset] : word;
             if (material != first && material != second)
                 continue;
             const size_t replacement = material == first ? second : first;
             if (list && replacement > UINT8_MAX)
                 throw std::runtime_error("Material index exceeds the mesh's byte-sized slot.");
-            changes.push_back({const_cast<CMChunk*>(&chunk), list ? 48 + i : 0, uint32_t(replacement), list});
+            changes.push_back({const_cast<CMChunk*>(&chunk), offset, uint32_t(replacement), list});
         }
     };
     if (library)
@@ -879,8 +881,8 @@ void ModelPreview::ApplyMaterialFlags(PackageSession& session, size_t index, uin
         throw std::runtime_error("Select a material first.");
 
     const auto* materialSource = geometry.materials[index].source;
-    if (materialSource && materialSource->isLittleEndian)
-        throw std::runtime_error("PC material flags use a different layout; texture replacement is available.");
+    if (materialSource && (materialSource->isLittleEndian || materialSource->version != CMChunkMaterialInfo::kVersionEOT))
+        throw std::runtime_error("Material flag editing is available for Edge of Time Xbox 360 materials.");
 
     const auto resource = session.SelectedResource();
     if (!resource || (resource->GetResourceType() != kCMResourceType_Geometry &&

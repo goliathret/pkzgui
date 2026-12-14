@@ -549,7 +549,7 @@ void ModelPreview::DrawFlattenActions(PackageSession& session, GLFWwindow* windo
 void ModelPreview::DrawMaterialFlags(PackageSession& session, size_t index)
 {
     const auto* source = geometry.materials[index].source;
-    if (source && source->isLittleEndian)
+    if (source && (source->isLittleEndian || source->version != CMChunkMaterialInfo::kVersionEOT))
         return;
     constexpr uint32_t kCellShading = 0x00080000u;
     constexpr uint32_t kRimLighting = 0x08000000u;

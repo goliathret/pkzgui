@@ -5,7 +5,7 @@ Supported Games
 - Spider-Man: Edge Of Time — X360
 - Spider-Man: Shattered Dimension — Windows
 - The Amazing Spider-Man — Windows
-- The Amazing Spider-Man 2 — Windows
+- The Amazing Spider-Man 2 — Windows and Xbox 360
 
 Supported Features
 - Audio and Animation Playback

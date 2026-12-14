@@ -193,6 +193,7 @@ namespace
         PutBE32(world.data, 36, 0x42);
         render.AddChild(std::move(world));
         auto objects = CMChunk::Leaf(RenderOctree_Obj, 13, std::vector<uint8_t>(104));
+        PutBE32(objects.data, 20, 0x00010000);
         PutBE32(objects.data, 48, 0x00010000);
         PutBE32(objects.data, 60, 3);
         PutBE32(objects.data, 64, 0x00032008);

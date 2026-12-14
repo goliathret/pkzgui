@@ -43,25 +43,10 @@ size_t ExportEnvironmentGlb(const std::string& path, const PKPackage& package,
         if (instances->version != 6 || instances->data.size() % instanceSize || !objects || objects->version != 13)
             throw std::runtime_error("Unsupported environment instance or object table.");
 
-        // v13 uses byte offsets into the object table. RZEnvironment decodes the single-LOD records in this order.
         std::unordered_map<uint32_t, size_t> objectParts;
-        size_t objectOffset = 0;
         for (size_t part = 0; part < environment.parts.size(); ++part)
-        {
-            if (!environment.parts[part].localSpace)
-                continue;
-            constexpr size_t headerSize = 60, itemSize = 44;
-            if (objectOffset > UINT32_MAX || objectOffset > objects->data.size() ||
-                objects->data.size() - objectOffset < headerSize)
-                throw std::runtime_error("Truncated environment object table.");
-            size_t lodOffset = objectOffset + 20;
-            if (objects->Read<uint16_t>(lodOffset) != 1)
-                throw std::runtime_error("Environment export requires single-LOD prop definitions.");
-            objectParts.emplace(uint32_t(objectOffset), part);
-            objectOffset += headerSize + environment.parts[part].primitives.size() * itemSize;
-        }
-        if (objectOffset != objects->data.size())
-            throw std::runtime_error("Environment prop definitions do not cover the object table.");
+            if (environment.parts[part].localSpace)
+                objectParts.emplace(environment.parts[part].objectOffset, part);
 
         std::unordered_map<size_t, size_t> partMeshes;
         for (size_t start = 0; start < instances->data.size(); start += instanceSize)

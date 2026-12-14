@@ -59,6 +59,7 @@ bool PackageSession::Load(const std::string& packagePath)
         auto candidate = std::make_unique<PKPackage>();
         const auto bytes = ReadFile(std::filesystem::u8path(packagePath));
         candidate->ReadFromMemoryAutoEndian(bytes);
+        candidate->sourcePath = std::filesystem::u8path(packagePath);
         if (candidate->rootChunks.empty())
             throw std::runtime_error("Package contains no chunks: " + packagePath);
 

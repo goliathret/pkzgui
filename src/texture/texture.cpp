@@ -36,6 +36,8 @@ namespace
         auto& desc = texture.desc;
         if (width == texture.PreviewWidth() && height == desc.height)
             return false;
+        if (desc.UsesSplitMipLayout())
+            throw std::runtime_error("TASM2 Xbox 360 texture replacements must keep the original dimensions.");
         if (!desc.Is2D())
             throw std::runtime_error("Cubemaps and volume textures require their original dimensions.");
         if (!width || !height || width > kMaxTextureSize || height > kMaxTextureSize)

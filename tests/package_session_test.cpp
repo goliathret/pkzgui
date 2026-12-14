@@ -54,6 +54,28 @@ namespace
         }
     }
 
+    void Tasm2Xbox360SaveTest(PackageSession& session, const std::filesystem::path& directory)
+    {
+        PKPackage fixture;
+        auto root = CMChunk::Container(Root, 1, true);
+        root.AddChild(CMChunk::Leaf(Gen_LevelHeader, 3, std::vector<uint8_t>(0x48000, 0x12), true));
+        fixture.rootChunks.push_back(std::move(root));
+        BUCompress::Options options;
+        options.wideBigEndian = true;
+        const auto expected = fixture.Serialize();
+        const auto input = directory / "tasm2-xbox360.pkz";
+        const auto output = directory / "tasm2-xbox360-saved.pkz";
+        WriteFile(input, BUCompress::Compress(expected, options));
+        Check(session.Load(input.u8string()), "TASM2 Xbox 360 fixture should load");
+        Check(session.Save(output.u8string()), "TASM2 Xbox 360 fixture should save");
+        const auto bytes = ReadFile(output);
+        BUDecompress decoder;
+        decoder.ParseHeader(bytes.data(), bytes.size());
+        Check(decoder.mCompHeader.bigEndian && decoder.mCompHeader.wideOffsets && decoder.mCompHeader.lookupFirst,
+              "Save should retain the Xbox 360 wide lookup-first container");
+        Check(BUDecompress::Decompress(bytes) == expected, "The Xbox 360 package payload changed");
+    }
+
     void MergeTests(const std::filesystem::path& directory)
     {
         PKPackageBuilder builder;
@@ -173,6 +195,7 @@ int main(int argc, char** argv)
         std::filesystem::create_directories(directory);
         PackageSession session;
         ByteOrderAndCompressionTests(session, directory);
+        Tasm2Xbox360SaveTest(session, directory);
         FailureTests(session, directory);
         BackgroundLoadTests(session, directory);
         MergeTests(directory);

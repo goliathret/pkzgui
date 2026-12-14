@@ -1,4 +1,5 @@
 #include "package/package_layout.h"
+#include "Resource/RZTexture.h"
 #include "package/package_session.h"
 #include "platform/platform.h"
 #include <algorithm>
@@ -45,7 +46,8 @@ namespace
 
     struct MergeCounts { size_t added = 0, skipped = 0; };
 
-    void MergeLibrary(CMChunk& target, const CMChunk& source, std::set<uint64_t>& posts, MergeCounts& counts, bool newLibrary)
+    void MergeLibrary(CMChunk& target, const CMChunk& source, const PKPackage& donor, std::set<uint64_t>& posts,
+                      MergeCounts& counts, bool newLibrary)
     {
         if (target.version != source.version || target.HasWideLength() != source.HasWideLength())
             throw std::runtime_error("Incompatible versions of " + ToString(source.GetIDToEnum()));
@@ -71,6 +73,8 @@ namespace
             }
             if (header.GetDataOffset() && header.GetDataOffset() != UINT32_MAX && header.GetDataOffset() != UINT64_MAX)
                 posts.insert(header.GetDataOffset());
+            if (const auto* highMips = RZTexture::HighMipsContainer(donor, *resource))
+                posts.insert(highMips->offset);
             // Retail libraries place preload lists after the resource records.
             const auto preload = std::find_if(target.children.begin(), target.children.end(),
                 [](const CMChunk& child) { return child.GetMaskedID() == GenSub_LibPreloadList; });
@@ -176,7 +180,7 @@ bool PackageSession::Merge(const std::string& sourcePath)
                 });
                 library = &*root->children.insert(position, std::move(empty));
             }
-            MergeLibrary(*library, *it, posts, counts, newLibrary);
+            MergeLibrary(*library, *it, donor, posts, counts, newLibrary);
         }
         if (!counts.added && !counts.skipped)
             throw std::runtime_error("No resource libraries found in the incoming package.");
@@ -187,7 +191,7 @@ bool PackageSession::Merge(const std::string& sourcePath)
             for (const auto offset : posts)
             {
                 const auto* post = donor.FindRootAtOffset(offset);
-                if (!post || post->GetMaskedID() != Gen_PostLoadData)
+                if (!post || (post->GetMaskedID() != Gen_PostLoadData && post->GetMaskedID() != Gen_TextureHiMips))
                     throw std::runtime_error("An incoming resource is missing its post-load data.");
                 if (nested)
                     root->AddChild(*post);

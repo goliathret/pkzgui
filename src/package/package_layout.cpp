@@ -1,4 +1,5 @@
 #include "package/package_layout.h"
+#include "Resource/RZTexture.h"
 #include <unordered_map>
 #include <map>
 #include <tuple>
@@ -47,7 +48,8 @@ namespace
         if (!chunk.HasWideLength() && length > UINT32_MAX)
             throw std::runtime_error("Edited chunk exceeds its 32-bit length field.");
         positions.push_back({&chunk, offset, length});
-        if (chunk.GetMaskedID() == Gen_PostLoadData && chunk.offset && !posts.emplace(chunk.offset, offset).second)
+        if ((chunk.GetMaskedID() == Gen_PostLoadData || chunk.GetMaskedID() == Gen_TextureHiMips) &&
+            chunk.offset && !posts.emplace(chunk.offset, offset).second)
             throw std::runtime_error("Ambiguous post-load chunk positions.");
         return end;
     }
@@ -64,6 +66,12 @@ void RelayoutPackage(PKPackage& package, uint64_t start)
     for (const auto& position : positions)
     {
         auto& chunk = *position.chunk;
+        if (chunk.GetMaskedID() == GenSub_Resource)
+            if (const auto* high = RZTexture::HighMipsContainer(package, chunk))
+            {
+                auto* texture = const_cast<CMChunk*>(RZTexture::HighMipsOffsetChunk(chunk));
+                patches.push_back({texture->data.data(), sizeof(uint64_t), posts.at(high->offset), false});
+            }
         if (chunk.GetMaskedID() != GenSub_ResourceHeader)
             continue;
         const CMChunkResourceHeader header(chunk);
