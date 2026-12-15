@@ -10,9 +10,9 @@ BUPng::Image ModelPreview::LayerBase(size_t index) const
     const MaterialState& material = materials.at(index);
     if (material.useRetexture && !material.retexturePath.empty())
         return DecodeTextureImage(ReadFile(std::filesystem::u8path(material.retexturePath)));
-    if (!material.packageTexture || !shown.package)
+    if (!material.packageTexture || !material.texturePackage)
         throw std::runtime_error("This material has no texture to layer on.");
-    const RZTexture texture = RZTexture::Load(*shown.package, *material.packageTexture);
+    const RZTexture texture = RZTexture::Load(*material.texturePackage, *material.packageTexture);
     if (!texture.desc.Is2D())
         throw std::runtime_error("Only 2D textures can be layered.");
     return {texture.PreviewWidth(), texture.desc.height, texture.DecodeLevel0()};
@@ -116,7 +116,8 @@ void ModelPreview::ExportLayers(size_t index, const std::string& path) const
 
 void ModelPreview::ApplyLayers(PackageSession& session, size_t index)
 {
-    if (SelectionKey::Of(session) != shown || index >= materials.size() || !materials[index].packageTexture)
+    if (SelectionKey::Of(session) != shown || index >= materials.size() ||
+        !materials[index].packageTexture || materials[index].texturePackage != shown.package)
         throw std::runtime_error("Select a material with a texture in this package first.");
     const CMChunkResourceHeader header = *materials[index].packageTexture;
     const auto image = FlattenLayers(index);

@@ -21,6 +21,7 @@ enum class Command
     ReplaceTextureBmp,
     ExtractAudio,
     PlayAudio,
+    PlayCutscene,
     ToggleTheme,
     Exit,
     Count,

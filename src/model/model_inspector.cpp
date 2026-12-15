@@ -88,7 +88,15 @@ void ModelPreview::DrawFields() const
         return;
     if (isHierarchy)
     {
-        FieldRow("Hierarchy", name);
+        if (animationHierarchyCRC && animationClip && animationSkeleton)
+        {
+            FieldRow("Animation", animationClip->name);
+            FieldRow("Hierarchy", animationSkeleton->name);
+            FieldRow("Duration", std::to_string(animationClip->info.duration) + " s");
+            FieldRow("Tracks", std::to_string(animationClip->tracks.size()));
+        }
+        else
+            FieldRow("Hierarchy", name);
         FieldRow("bones", std::to_string(boneCount));
         return;
     }
@@ -119,6 +127,16 @@ bool ModelPreview::MaterialListed(size_t material) const
     return !environment || MaterialMeshCount(material);
 }
 
+std::string ModelPreview::TextureSourceName(uint32_t crc) const
+{
+    if (crc && crc != UINT32_MAX)
+        for (const auto& material : geometry.materials)
+            for (const auto& sampler : material.samplers)
+                if (sampler.crc == crc && !sampler.sourcePath.empty())
+                    return SamplerName(sampler);
+    return {};
+}
+
 std::string ModelPreview::TextureLabel(size_t index) const
 {
     const MaterialState& material = materials[index];
@@ -127,8 +145,11 @@ std::string ModelPreview::TextureLabel(size_t index) const
     if (material.packageTexture)
         return material.packageTexture->GetName();
     const CMChunkMaterialInfo& info = geometry.materials[index];
-    if (info.textureCRC)
-        return "Texture in another package";
+    if (info.textureCRC && info.textureCRC != UINT32_MAX)
+    {
+        const auto name = TextureSourceName(info.textureCRC);
+        return "Missing " + (name.empty() ? HexString(info.textureCRC) : name);
+    }
     return info.samplers.empty() ? "No textures" : "No base texture";
 }
 
@@ -239,13 +260,13 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
         const CMChunkMaterialInfo& info = geometry.materials[index];
         bool baseShown = false;
         const auto textureRow = [&](const std::string& label, const char* role, const std::string& tooltip,
-                                    const CMChunk* target) {
+                                    const ResourceLocation* target) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(1);
             if (target)
             {
                 if (ImGui::TextLink(label.c_str()))
-                    textureLink = target;
+                    textureLink = *target;
                 ImGui::SetItemTooltip("%s\nOpen the package texture", tooltip.c_str());
             }
             else
@@ -261,8 +282,8 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
             const auto& sampler = info.samplers[slot];
             const bool base = !baseShown && info.textureCRC && sampler.crc == info.textureCRC;
             baseShown |= base;
-            const auto* target = TextureTarget(sampler.crc);
-            const std::string label = target ? CMChunkResourceHeader(*target->FindChild(GenSub_ResourceHeader)).GetName()
+            const auto* target = TextureLocation(sampler.crc);
+            const std::string label = target ? CMChunkResourceHeader(*target->header).GetName()
                                              : SamplerName(sampler);
             ImGui::PushID(int(slot));
             textureRow(label,
@@ -450,10 +471,10 @@ void ModelPreview::DrawTextureTools(PackageSession& session, GLFWwindow* window,
 {
     const MaterialState& material = materials[index];
     ImGui::SeparatorText("Texture");
-    if (const auto* target = TextureTarget(geometry.materials[index].textureCRC))
+    if (const auto* target = TextureLocation(geometry.materials[index].textureCRC))
     {
         if (ImGui::TextLink(material.packageTexture->GetName().c_str()))
-            textureLink = target;
+            textureLink = *target;
         Tooltip("Open this texture in the package tree.");
     }
     else
@@ -487,7 +508,7 @@ void ModelPreview::DrawTextureTools(PackageSession& session, GLFWwindow* window,
             SanitizeFileName(header.GetName()) + "." + extension);
         if (!path.empty())
         {
-            ExtractTexture(*session.package, header, path);
+            ExtractTexture(*material.texturePackage, header, path);
             Log("Package texture extracted: " + path);
         }
     }
@@ -512,7 +533,7 @@ void ModelPreview::DrawTextureTools(PackageSession& session, GLFWwindow* window,
         ClearRetexture(index);
         return;
     }
-    ImGui::BeginDisabled(!material.packageTexture);
+    ImGui::BeginDisabled(!material.packageTexture || material.texturePackage != session.package.get());
     const bool apply = ImGui::Button("Apply retexture to package", ImVec2(-1, 0));
     ImGui::EndDisabled();
     Tooltip("Replaces every use of this texture in the package. Save writes it to disk.");
@@ -523,7 +544,7 @@ void ModelPreview::DrawTextureTools(PackageSession& session, GLFWwindow* window,
 void ModelPreview::DrawFlattenActions(PackageSession& session, GLFWwindow* window, size_t index)
 {
     const float half = HalfWidth();
-    ImGui::BeginDisabled(!materials[index].packageTexture);
+    ImGui::BeginDisabled(!materials[index].packageTexture || materials[index].texturePackage != session.package.get());
     const bool apply = ImGui::Button("Apply layers", ImVec2(half, 0));
     ImGui::EndDisabled();
     Tooltip("Flatten the layers into the package texture. Save writes the package.");

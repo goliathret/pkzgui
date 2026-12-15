@@ -112,40 +112,43 @@ void ModelPreview::ResetAnimation()
 }
 void ModelPreview::DrawAnimationControls()
 {
-    if (animationRigs.empty())
+    if (animationRigs.empty() && animationChoices.empty())
         return;
     if (ImGui::Button("Animation..."))
         ImGui::OpenPopup("Animation playback");
     if (!ImGui::BeginPopup("Animation playback"))
         return;
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 24);
-    const char* rig =
-        selectedRig < 0 ? "Choose shared rig..." : animationRigs[size_t(selectedRig)].name.c_str();
-    if (ImGui::BeginCombo("Rig", rig))
+    if (!animationRigs.empty())
     {
-        for (size_t i = 0; i < animationRigs.size(); ++i)
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 24);
+        const char* rig =
+            selectedRig < 0 ? "Choose shared rig..." : animationRigs[size_t(selectedRig)].name.c_str();
+        if (ImGui::BeginCombo("Rig", rig))
         {
-            ImGui::PushID(int(i));
-            const std::string label = i < rigSources.size() && rigSources[i] != shown.package
-                                          ? animationRigs[i].name + " (" + RigPackageName() + ")"
-                                          : animationRigs[i].name;
-            if (ImGui::Selectable(label.c_str(), selectedRig == int(i)))
+            for (size_t i = 0; i < animationRigs.size(); ++i)
             {
-                try
+                ImGui::PushID(int(i));
+                const std::string label = i < rigSources.size() && rigSources[i] != shown.package
+                                              ? animationRigs[i].name + " (" + RigPackageName() + ")"
+                                              : animationRigs[i].name;
+                if (ImGui::Selectable(label.c_str(), selectedRig == int(i)))
                 {
-                    SelectAnimationRig(i);
+                    try
+                    {
+                        SelectAnimationRig(i);
+                    }
+                    catch (const std::exception& ex)
+                    {
+                        Log("Animation rig: " + std::string(ex.what()));
+                    }
                 }
-                catch (const std::exception& ex)
-                {
-                    Log("Animation rig: " + std::string(ex.what()));
-                }
+                ImGui::PopID();
             }
-            ImGui::PopID();
+            ImGui::EndCombo();
         }
-        ImGui::EndCombo();
+        ImGui::SetItemTooltip("Choose the shared character rig for costumes without a rig reference. "
+                              "Matching palette sizes alone cannot verify bone order.");
     }
-    ImGui::SetItemTooltip("Choose the shared character rig for costumes without a rig reference. "
-                          "Matching palette sizes alone cannot verify bone order.");
     if (animationChoices.empty())
     {
         ImGui::TextDisabled(selectedRig < 0 ? "Choose the model's rig to find clips."

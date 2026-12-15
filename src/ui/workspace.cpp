@@ -2,6 +2,7 @@
 #include "ui/widgets.h"
 #include "platform/platform.h"
 #include <algorithm>
+#include <cfloat>
 #include <iterator>
 #include <utility>
 
@@ -12,7 +13,6 @@ namespace
     const ImVec2 kInspectorPadding(10, 8);
     constexpr const char* kReplaceTexturePopup = "Replace texture";
     constexpr const char* kExtractAllPopup = "Extract all";
-    constexpr const char* kDiscardChangesPopup = "Open package";
     constexpr const char* kErrorPopup = "Operation failed";
 
     Command TextureFormatButton(const char* label, Command png, Command bmp, Command dds)
@@ -54,6 +54,24 @@ namespace
         FieldRow("dataOffset", HexString(header.GetDataOffset()));
         FieldRow("postLoadDataCRC", HexString(header.GetPostLoadDataCRC()));
     }
+
+    void DrawPackageIcon(ImVec2 center, float size, bool dirty)
+    {
+        auto* draw = ImGui::GetWindowDrawList();
+        const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+        const float x = center.x, y = center.y;
+        const float radius = size * .32f;
+        const ImVec2 outline[] = {
+            {x, y - radius}, {x + radius, y - radius * .48f}, {x + radius, y + radius * .48f},
+            {x, y + radius}, {x - radius, y + radius * .48f}, {x - radius, y - radius * .48f},
+        };
+        draw->AddPolyline(outline, int(std::size(outline)), color, ImDrawFlags_Closed, 1.f);
+        draw->AddLine(outline[1], center, color);
+        draw->AddLine(outline[3], center, color);
+        draw->AddLine(outline[5], center, color);
+        if (dirty)
+            draw->AddCircleFilled({x + radius, y - radius}, 2.f, ImGui::GetColorU32(ImGuiCol_CheckMark));
+    }
 }
 
 Workspace::Workspace(GLFWwindow* window) : window(window)
@@ -62,22 +80,21 @@ Workspace::Workspace(GLFWwindow* window) : window(window)
 
 void Workspace::Open(const std::string& path)
 {
-    if (!IsBusy())
-        session.BeginLoad(path);
+    BeginPackageLoad(path, true);
 }
 
 void Workspace::Draw()
 {
     PollBackgroundWork();
-    if (const auto* texture = modelPreview.TakeTextureLink(session); texture && !IsBusy())
+    if (requestedPackage && IsReady())
     {
-        session.selected = texture;
-        searchText[0] = 0;
-        tree.reveal = true;
+        FocusPackage(*requestedPackage);
+        requestedPackage.reset();
     }
+    if (const auto texture = modelPreview.TakeTextureLink(session); texture && !IsBusy())
+        OpenAssetLink(*texture.package, *texture.chunk);
+    NavigateAssetLink();
     NavigateTextureReference();
-    if (deferred != Command::None)
-        Execute(std::exchange(deferred, Command::None));
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -104,7 +121,7 @@ void Workspace::Draw()
     DrawBusyOverlay();
     DrawReplaceTextureDialog();
     DrawExtractAllDialog();
-    DrawDiscardChangesDialog();
+    DrawSceneDependencies();
     DrawErrorDialog();
 }
 
@@ -274,15 +291,34 @@ void Workspace::DrawResourcePanel()
     if (texturePreview.IsActive())
         texturePreview.Draw();
     else if (modelPreview.IsActive())
+    {
+        if (modelPreview.HasMissingBaseTextures() && ImGui::SmallButton("Load texture package..."))
+        {
+            modelPreview.SetTextured(true);
+            OpenDependencyDialog(false);
+        }
         modelPreview.Draw();
+    }
     else if (hudPreview.IsActive())
         hudPreview.Draw();
     else if (stringEditor.IsActive())
         stringEditor.Draw(session);
+    else if (scenePreview.IsActive())
+    {
+        if (scenePreview.UsesDependencies() && ImGui::SmallButton("Add dependency package..."))
+            OpenPackage(false);
+        Execute(scenePreview.Draw(player, audio));
+    }
+    else if (shownGraph)
+        DrawParamGraph();
+    else if (showAnimCue)
+        DrawAnimCue();
     else if (audio)
         Execute(DrawAudioPreview(*audio, player));
+    else if (!assetReferences.empty())
+        ImGui::TextDisabled("Follow this asset’s references in the Fields panel.");
     else
-        ImGui::TextDisabled("Select a texture, geometry model, hierarchy, HUD, string table, or audio sample.");
+        ImGui::TextDisabled("Select a resource to preview it.");
     ImGui::EndChild();
 }
 
@@ -414,6 +450,8 @@ void Workspace::DrawFields()
             [&] { modelPreview.DrawFields(); });
     if (hudPreview.IsActive())
         section("HUD", true, [&] { hudPreview.DrawFields(); });
+    if (scenePreview.IsActive())
+        section("Preview", true, [&] { scenePreview.DrawFields(); });
     if (audio || !audioError.empty())
         section("Audio", true, [&] {
             if (audio)
@@ -423,6 +461,7 @@ void Workspace::DrawFields()
         });
     if (resource)
         section("Resource header", true, [&] { DrawResourceFields(*resource); });
+    DrawAssetReferences();
     section("Chunk", !resource, [&] { DrawChunkFields(*session.selected); });
 }
 
@@ -512,7 +551,53 @@ void Workspace::NavigateTextureReference()
 void Workspace::DrawStatusBar(float height)
 {
     ImGui::BeginChild("Status", ImVec2(0, height), ImGuiChildFlags_Borders);
-    ImGui::TextUnformatted(session.IsLoading() ? "Loading package..." : session.status.c_str());
+    if (!packages.empty())
+    {
+        const float iconSize = std::min(height - 2.f, ImGui::GetFontSize() + 4.f);
+        const float spacing = 3.f;
+        const float barWidth = std::min(ImGui::GetContentRegionAvail().x * .55f,
+                                        float(packages.size()) * (iconSize + spacing));
+        ImGui::BeginChild("Open packages", {barWidth, ImGui::GetContentRegionAvail().y}, 0,
+                          ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoScrollbar);
+        ImGui::BeginDisabled(!IsReady());
+        for (size_t i = 0; i < packages.size(); ++i)
+        {
+            if (i)
+                ImGui::SameLine(0, spacing);
+            ImGui::PushID(static_cast<int>(i));
+            const bool focused = focusedPackage == i;
+            if (focused)
+                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+            const auto pixel = ImGui::GetCursorScreenPos();
+            if (ImGui::Button("##Focus package", {iconSize, iconSize}))
+                requestedPackage = i;
+            if (focused)
+            {
+                ImGui::PopStyleColor();
+                if (revealFocusedPackage)
+                    ImGui::SetScrollHereX(.5f);
+            }
+            const auto& entry = PackageAt(i);
+            DrawPackageIcon({pixel.x + iconSize / 2, pixel.y + iconSize / 2}, iconSize, entry.dirty);
+            if (ImGui::BeginItemTooltip())
+            {
+                ImGui::TextUnformatted(FileName(entry.path).c_str());
+                ImGui::TextDisabled("%s", packages[i].title.c_str());
+                if (entry.dirty)
+                    ImGui::TextDisabled("Unsaved changes");
+                ImGui::EndTooltip();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndDisabled();
+        if (ImGui::IsWindowHovered() && ImGui::GetScrollMaxX() > 0)
+            ImGui::SetScrollX(ImGui::GetScrollX() - ImGui::GetIO().MouseWheel * (iconSize + spacing) * 2);
+        ImGui::EndChild();
+        revealFocusedPackage = false;
+        ImGui::SameLine();
+    }
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(incomingPackage.IsLoading() ? "Loading package..." : session.status.c_str());
     ImGui::EndChild();
 }
 
@@ -533,7 +618,7 @@ void Workspace::DrawBusyOverlay()
             bulkExport.Cancel();
     }
     else
-        ImGui::TextUnformatted(session.IsLoading() ? "Loading package..." : "Decoding XMA2 with ffmpeg...");
+        ImGui::TextUnformatted(incomingPackage.IsLoading() ? "Loading package..." : "Decoding XMA2 with ffmpeg...");
     ImGui::End();
 }
 
@@ -625,29 +710,6 @@ void Workspace::DrawReplaceTextureDialog()
     if (confirmed || cancelled)
     {
         replacement.reset();
-        ImGui::CloseCurrentPopup();
-    }
-    ImGui::EndPopup();
-}
-
-void Workspace::DrawDiscardChangesDialog()
-{
-    if (confirmDiscard)
-        ImGui::OpenPopup(kDiscardChangesPopup);
-    if (!ImGui::BeginPopupModal(kDiscardChangesPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-        return;
-    ImGui::TextUnformatted("Discard unsaved changes?");
-    if (ImGui::Button("Yes"))
-    {
-        discardApproved = true;
-        deferred = Command::OpenPackage;
-        confirmDiscard = false;
-        ImGui::CloseCurrentPopup();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("No"))
-    {
-        confirmDiscard = false;
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

@@ -1,20 +1,52 @@
 #include "ui/workspace.h"
 #include "platform/platform.h"
+#include "Formats/EOT/Xbox360.h"
+#include "Formats/TASM/PC.h"
+#include "Formats/TASM2/PC.h"
+#include <algorithm>
+#include <cstdio>
 #include <utility>
 
 namespace
 {
     constexpr const char* kDecodingStatus = "Decoding XMA2 with ffmpeg...";
+
+    std::string PackageTitle(const PackageSession& session)
+    {
+        const auto& package = *session.package;
+        std::string platform;
+        if (const auto* context = package.FindChunk(Gen_ExportContext))
+        {
+            const auto quality = std::find(context->data.begin(), context->data.end(), 0);
+            if (quality != context->data.end())
+            {
+                const auto start = std::next(quality);
+                platform.assign(start, std::find(start, context->data.end(), 0));
+            }
+        }
+        if (!package.isLittleEndian && package.rootChunks.front().HasWideLength() && platform == "Xbox360")
+            return "The Amazing Spider-Man 2 (Xbox 360)";
+        if (const auto* material = package.FindChunk(Geo_MaterialInfo))
+        {
+            if (package.isLittleEndian && material->version == PKZFormat::TASM2::PC::kMaterialLayout.chunkVersion)
+                return "The Amazing Spider-Man 2 (PC)";
+            if (package.isLittleEndian && material->version == PKZFormat::TASM::PC::kMaterialLayout.chunkVersion)
+                return "The Amazing Spider-Man (PC)";
+            if (!package.isLittleEndian && material->version == PKZFormat::EOT::Xbox360::kMaterialVersion)
+                return "Spider-Man: Edge of Time (Xbox 360)";
+        }
+        return platform.empty() ? "Game title unknown" : "Game title unknown (" + platform + ")";
+    }
 }
 
 bool Workspace::IsBusy() const
 {
-    return session.IsLoading() || player.IsBusy() || bulkExport.IsRunning();
+    return incomingPackage.IsLoading() || player.IsBusy() || bulkExport.IsRunning();
 }
 
 bool Workspace::IsReady() const
 {
-    return !IsBusy() && !replacement && !extractCounts && !confirmDiscard && session.error.empty();
+    return !IsBusy() && !replacement && !extractCounts && !sceneDependencyDialog && !referenceDependencyDialog && session.error.empty();
 }
 
 void Workspace::Execute(Command command)
@@ -71,6 +103,9 @@ void Workspace::Execute(Command command)
         case Command::PlayAudio:
             PlaySelectedAudio();
             break;
+        case Command::PlayCutscene:
+            PlayCutscene();
+            break;
         default:
             break;
         }
@@ -105,7 +140,18 @@ void Workspace::UpdateMenus(AppMenu& menu) const
 
 void Workspace::PollBackgroundWork()
 {
-    session.PollLoad();
+    if (incomingPackage.IsLoading())
+    {
+        incomingPackage.PollLoad();
+        if (!incomingPackage.IsLoading())
+        {
+            if (incomingPackage.package)
+                AddPackage(std::move(incomingPackage), focusIncomingPackage);
+            else
+                session.error = std::move(incomingPackage.error);
+            incomingPackage = {};
+        }
+    }
     player.Poll(session.status, session.error);
     if (auto result = bulkExport.Poll())
     {
@@ -122,9 +168,9 @@ void Workspace::LogSessionChanges()
 {
     if (session.status != loggedStatus)
         LogStatusNow();
-    if (session.IsLoading() && !loggedLoading)
+    if (incomingPackage.IsLoading() && !loggedLoading)
         log.Add("Loading package...");
-    loggedLoading = session.IsLoading();
+    loggedLoading = incomingPackage.IsLoading();
     if (session.error != loggedError)
     {
         if (!session.error.empty())
@@ -142,7 +188,8 @@ void Workspace::LogStatusNow()
 void Workspace::RefreshSelection()
 {
     const SelectionKey key = SelectionKey::Of(session);
-    if (key != refreshed)
+    const bool changed = key != refreshed;
+    if (changed)
     {
         refreshed = key;
         resource.reset();
@@ -163,25 +210,114 @@ void Workspace::RefreshSelection()
             }
         }
     }
+    const auto dependencies = DependencyPackages();
+    const bool refreshAssets = changed || packageListChanged;
+    if (refreshAssets)
+    {
+        packageListChanged = false;
+        scenePreview.Update(session, resource, dependencies);
+        if (changed && !audio && audioError.empty())
+            try { audio = scenePreview.AudioSample(); }
+            catch (const std::exception& ex) { audioError = ex.what(); }
+    }
     stringEditor.Update(session);
     texturePreview.Update(session);
-    modelPreview.Update(session, texturePreview.IsActive());
-    hudPreview.Update(session);
+    modelPreview.Update(session, texturePreview.IsActive(), dependencies);
+    hudPreview.Update(session, dependencies);
+    if (refreshAssets)
+        RefreshAssetLayout(changed, dependencies);
 }
 
-void Workspace::OpenPackage()
+const PackageSession& Workspace::PackageAt(size_t index) const
 {
-    if (session.dirty && !discardApproved)
+    return index == focusedPackage ? session : packages.at(index).session;
+}
+
+std::optional<size_t> Workspace::FindOpenPackage(const std::string& path) const
+{
+    for (size_t i = 0; i < packages.size(); ++i)
     {
-        confirmDiscard = true;
+        const auto& opened = PackageAt(i).path;
+        if (opened.empty())
+            continue;
+        std::error_code error;
+        if (opened == path || std::filesystem::equivalent(std::filesystem::u8path(opened), std::filesystem::u8path(path), error))
+            return i;
+    }
+    return std::nullopt;
+}
+
+void Workspace::BeginPackageLoad(const std::string& path, bool focus)
+{
+    if (path.empty() || IsBusy())
+        return;
+    if (const auto index = FindOpenPackage(path))
+    {
+        if (focus)
+            requestedPackage = *index;
         return;
     }
-    discardApproved = false;
-    const auto path = PickPackage(window);
-    if (path.empty())
+    focusIncomingPackage = focus;
+    if (!incomingPackage.BeginLoad(path))
+        session.error = incomingPackage.error;
+}
+
+void Workspace::AddPackage(PackageSession loaded, bool focus)
+{
+    auto title = PackageTitle(loaded);
+    if (packages.empty())
+    {
+        session = std::move(loaded);
+        packages.push_back({{}, std::move(title), {}});
+    }
+    else
+    {
+        log.Add(loaded.status);
+        packages.push_back({std::move(loaded), std::move(title), {}});
+        if (focus)
+            FocusPackage(packages.size() - 1);
+    }
+    packageListChanged = revealFocusedPackage = true;
+}
+
+void Workspace::FocusPackage(size_t index)
+{
+    if (index == focusedPackage)
         return;
-    player.Stop();
-    session.BeginLoad(path);
+    auto& previous = packages[focusedPackage];
+    previous.search = searchText;
+    previous.session = std::move(session);
+    auto& next = packages[index];
+    focusedPackage = index;
+    session = std::move(next.session);
+    std::snprintf(searchText, sizeof(searchText), "%s", next.search.c_str());
+    tree = {};
+    tree.reveal = !searchText[0];
+    focusSearch = false;
+    followResult = -1;
+    pendingTextureReference.reset();
+    revealFocusedPackage = true;
+}
+
+std::vector<const PKPackage*> Workspace::DependencyPackages() const
+{
+    std::vector<const PKPackage*> result;
+    if (!session.package || packages.empty())
+        return result;
+    const auto& currentTitle = packages[focusedPackage].title;
+    for (const auto& slot : packages)
+        if (const auto* other = slot.session.package.get(); other && !other->rootChunks.empty() &&
+            (currentTitle == slot.title || currentTitle.rfind("Game title unknown", 0) == 0 ||
+             slot.title.rfind("Game title unknown", 0) == 0) &&
+            !session.package->rootChunks.empty() && other->isLittleEndian == session.package->isLittleEndian &&
+            other->rootChunks.front().HasWideLength() == session.package->rootChunks.front().HasWideLength())
+            result.push_back(other);
+    return result;
+}
+
+void Workspace::OpenPackage(bool focus)
+{
+    BeginPackageLoad(PickPackage(window), focus);
 }
 
 void Workspace::SavePackage(bool chooseDestination)
@@ -191,7 +327,9 @@ void Workspace::SavePackage(bool chooseDestination)
     std::string destination = session.path;
     if (chooseDestination || destination.empty())
         destination = PickPackageDestination(window, FileName(session.path));
-    if (!destination.empty())
+    if (const auto existing = FindOpenPackage(destination); !destination.empty() && existing && *existing != focusedPackage)
+        session.error = "The destination is already open in another package tab.";
+    else if (!destination.empty())
         session.Save(destination);
 }
 
@@ -255,7 +393,7 @@ void Workspace::ApplyTextureReplacement()
 
 void Workspace::ExtractSelectedAudio()
 {
-    RZAudioSample sample = SelectedAudioSample(session);
+    RZAudioSample sample = audio ? *audio : SelectedAudioSample(session);
     const auto path = PickSaveFile(window, "WAV", "wav", SanitizeFileName(sample.name) + ".wav");
     if (path.empty())
         return;
@@ -270,6 +408,6 @@ void Workspace::PlaySelectedAudio()
         player.Play();
         return;
     }
-    player.LoadAndPlay(SelectedAudioSample(session));
+    player.LoadAndPlay(audio ? *audio : SelectedAudioSample(session));
     session.status = kDecodingStatus;
 }

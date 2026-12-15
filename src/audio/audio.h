@@ -27,7 +27,7 @@ public:
     float Duration() const;
     const std::vector<float>& Waveform() const;
 
-    void LoadAndPlay(RZAudioSample sample);
+    void LoadAndPlay(RZAudioSample sample, float start = 0);
     void Export(RZAudioSample sample, std::string path);
     void Poll(std::string& status, std::string& error);
 
@@ -39,7 +39,7 @@ public:
 
 private:
     struct State;
-    void Start(RZAudioSample sample, std::string exportPath);
+    void Start(RZAudioSample sample, std::string exportPath, float start);
 
     std::unique_ptr<State> state;
 };

@@ -7,6 +7,7 @@
 #include "texture/texture_layers.h"
 #include "Resource/RZGeometry.h"
 #include "Resource/RZEnvironment.h"
+#include "Resource/ResourceLookup.h"
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -25,9 +26,14 @@ public:
     ModelPreview(const ModelPreview&) = delete;
     ModelPreview& operator=(const ModelPreview&) = delete;
 
-    void Update(const PackageSession& session, bool viewingTexture = false);
+    void Update(const PackageSession& session, bool viewingTexture = false,
+                const std::vector<const PKPackage*>& packages = {});
     const CMChunk* TextureTarget(uint32_t samplerCRC) const;
-    const CMChunk* TakeTextureLink(const PackageSession& session);
+    std::vector<ResourceReference> TextureReferences() const;
+    bool HasMissingBaseTextures() const;
+    std::string TextureSourceName(uint32_t crc) const;
+    uint32_t AnimationHierarchyCRC() const { return animationHierarchyCRC; }
+    ResourceLocation TakeTextureLink(const PackageSession& session);
     void Clear();
     // The 3D view with its overlay controls.
     void Draw();
@@ -102,6 +108,7 @@ private:
     struct MaterialState
     {
         std::optional<CMChunkResourceHeader> packageTexture;
+        const PKPackage* texturePackage = nullptr;
         ModelRenderer::Texture texture;
         bool textureRequested = false;
         ModelRenderer::Texture retexture;
@@ -126,6 +133,8 @@ private:
     const HiddenMaterialEdit* HiddenEdit(size_t material) const;
     void Load(const PKPackage& package, const CMChunkResourceHeader& resource);
     void LoadHierarchy(const PKPackage& package, const CMChunkResourceHeader& resource);
+    void LoadHierarchyPose(const RZHierarchy& skeleton);
+    void LoadAnimationPreview(const PKPackage& package, const CMChunkResourceHeader& resource);
     void HandleCameraInput(const ImVec2& origin, bool blocked);
     void FrameCamera(bool resetRotation = false);
     void RenderFrame(int width, int height);
@@ -164,8 +173,11 @@ private:
 
     SelectionKey shown;
     bool browsingTexture = false;
-    std::unordered_map<uint32_t, const CMChunk*> textureTargets;
-    const CMChunk* textureLink = nullptr;
+    ResourceLocations textureTargets;
+    ResourceLocation textureLink;
+    std::vector<const PKPackage*> loadedDependencies;
+    const ResourceLocation* TextureLocation(uint32_t samplerCRC) const;
+    void ResolveTextures(const PKPackage& package, const CMChunkResourceHeader& resource);
     std::optional<CMChunkResourceHeader> shownGeometry;
     std::vector<HiddenMaterialEdit> hiddenEdits;
     bool active = false;
@@ -180,6 +192,7 @@ private:
     size_t triangleCount = 0;
 
     bool isHierarchy = false;
+    uint32_t animationHierarchyCRC = 0;
     std::vector<BUVector3> bonePositions;
     std::vector<uint32_t> boneParents;
     std::vector<std::string> boneNames;

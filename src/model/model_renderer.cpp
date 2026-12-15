@@ -82,10 +82,11 @@ void main() {
     const char* const kGridFragmentShader = R"(
 in vec3 vPos;
 uniform vec3 uColor;
+uniform bool uFade;
 out vec4 fragColor;
 void main() {
     float dist = length(vPos.xz);
-    float alpha = 1.0 - smoothstep(6.5, 10.0, dist);
+    float alpha = uFade ? 1.0 - smoothstep(6.5, 10.0, dist) : 1.0;
     fragColor = vec4(uColor, alpha);
 }
 )";
@@ -229,6 +230,7 @@ void ModelRenderer::Render(const std::vector<RZGeometry::Mesh>& meshes, const st
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     gl3::UseProgram(gridProgram);
+    gl3::Uniform1i(gl3::GetUniformLocation(gridProgram, "uFade"), 1);
     gl3::UniformMatrix4fv(gl3::GetUniformLocation(gridProgram, "uMVP"), 1, GL_FALSE, modelViewProjection.m);
     gl3::Uniform3f(gl3::GetUniformLocation(gridProgram, "uColor"), 0.35f, 0.37f, 0.40f);
 
@@ -316,6 +318,7 @@ void ModelRenderer::RenderSkeleton(const std::vector<BUVector3>& positions, cons
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     gl3::UseProgram(gridProgram);
+    gl3::Uniform1i(gl3::GetUniformLocation(gridProgram, "uFade"), 1);
     gl3::UniformMatrix4fv(gl3::GetUniformLocation(gridProgram, "uMVP"), 1, GL_FALSE, modelViewProjection.m);
     gl3::Uniform3f(gl3::GetUniformLocation(gridProgram, "uColor"), 0.35f, 0.37f, 0.40f);
 
@@ -339,6 +342,7 @@ void ModelRenderer::DrawBones(const std::vector<BUVector3>& positions, const std
 {
     EnsureSkeleton();
     gl3::UseProgram(gridProgram);
+    gl3::Uniform1i(gl3::GetUniformLocation(gridProgram, "uFade"), 0);
     gl3::UniformMatrix4fv(gl3::GetUniformLocation(gridProgram, "uMVP"), 1, GL_FALSE, modelViewProjection.m);
     const GLint colorUniform = gl3::GetUniformLocation(gridProgram, "uColor");
     const auto draw = [&](GLuint vertexArray, GLuint buffer, const std::vector<float>& vertices, GLenum mode,

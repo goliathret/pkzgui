@@ -41,6 +41,8 @@ add_library(pkzgui_lib STATIC
     animation/animation_placement.cpp
     animation/rig_mapping.cpp
     animation/model_animation.cpp
+    scene/scene_preview.cpp
+    scene/effect_preview.cpp
     app/app_menu.cpp
     app/application.cpp
     audio/audio.cpp
@@ -68,7 +70,9 @@ add_library(pkzgui_lib STATIC
     ui/string_editor.cpp
     ui/widgets.cpp
     ui/workspace.cpp
-    ui/workspace_commands.cpp)
+    ui/workspace_commands.cpp
+    ui/workspace_scene.cpp
+    ui/workspace_assets.cpp)
 target_include_directories(pkzgui_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(pkzgui_lib PUBLIC pkzlib imgui nfd miniaudio Threads::Threads)
 target_compile_features(pkzgui_lib PUBLIC cxx_std_17)

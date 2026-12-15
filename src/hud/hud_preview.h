@@ -13,7 +13,7 @@ public:
     HudPreview(const HudPreview&) = delete;
     HudPreview& operator=(const HudPreview&) = delete;
 
-    void Update(const PackageSession& session);
+    void Update(const PackageSession& session, const std::vector<const PKPackage*>& packages = {});
     void Clear();
     void Draw();
     void DrawFields() const;
@@ -47,6 +47,7 @@ private:
     void UploadTexture(Window2D& window, const RZTexture& texture);
 
     SelectionKey shown;
+    std::vector<const PKPackage*> dependencies;
     bool active = false;
     std::string name;
     std::string error;

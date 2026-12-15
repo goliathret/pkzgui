@@ -26,6 +26,7 @@ namespace
         std::vector<float> waveform;
         std::string message;
         bool play = false;
+        float start = 0;
     };
 
     bool IsAudioResource(const std::optional<CMChunkResourceHeader>& resource)
@@ -311,24 +312,26 @@ const std::vector<float>& AudioPlayer::Waveform() const
     return state->waveform;
 }
 
-void AudioPlayer::LoadAndPlay(RZAudioSample sample)
+void AudioPlayer::LoadAndPlay(RZAudioSample sample, float start)
 {
-    Start(std::move(sample), {});
+    Start(std::move(sample), {}, start);
 }
 
 void AudioPlayer::Export(RZAudioSample sample, std::string path)
 {
-    Start(std::move(sample), std::move(path));
+    Start(std::move(sample), std::move(path), 0);
 }
 
-void AudioPlayer::Start(RZAudioSample sample, std::string exportPath)
+void AudioPlayer::Start(RZAudioSample sample, std::string exportPath, float start)
 {
     if (IsBusy())
         return;
     if (exportPath.empty())
         Stop();
-    state->pending = std::async(std::launch::async, [sample = std::move(sample), exportPath = std::move(exportPath)] {
-        return Decode(sample, exportPath);
+    state->pending = std::async(std::launch::async, [sample = std::move(sample), exportPath = std::move(exportPath), start] {
+        auto decoded = Decode(sample, exportPath);
+        decoded.start = start;
+        return decoded;
     });
 }
 
@@ -347,7 +350,11 @@ void AudioPlayer::Poll(std::string& status, std::string& error)
         if (decoded.play)
         {
             state->OpenSound(decoded);
-            Play();
+            if (decoded.start < Duration())
+            {
+                Seek(decoded.start);
+                Play();
+            }
         }
         status = std::move(decoded.message);
     }

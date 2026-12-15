@@ -1,140 +1,57 @@
 #include "hud/hud_preview.h"
+#include "Resource/ResourceLookup.h"
 #include "render/gl.h"
 #include "ui/widgets.h"
 #include "imgui.h"
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <stdexcept>
 
 namespace
 {
-    constexpr uint32_t kHudWindow = 0x0641;
-    constexpr uint32_t kHudWindowHeader = 0x0642;
-    constexpr uint32_t kHud2DWindow = 0x0644;
-    constexpr uint32_t kResourceTypeHud = 0x80;
-    constexpr uint32_t kImage2D = 0x00000001;
-
-    uint32_t ReadU32(const uint8_t* p, bool littleEndian)
+    void ParseWindow(const CMChunk& node, std::vector<HudPreview::Window2D>& windows)
     {
-        if (littleEndian)
-            return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
-        return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3]);
+        const auto* header = node.FindChild(HUD_WindowHeader);
+        const auto* quad = node.FindChild(HUD_2DWindow);
+        if (!header || header->version != 7 || header->data.size() < 136 ||
+            !quad || quad->version != 3 || quad->data.size() < 80)
+            return;
+        size_t at = 0;
+        constexpr uint32_t image2D = 1;
+        if (!(header->Read<uint32_t>(at) & image2D))
+            return;
+        HudPreview::Window2D window;
+        at = 12;
+        window.x = header->Read<float>(at);
+        window.y = header->Read<float>(at);
+        window.width = header->Read<float>(at);
+        window.height = header->Read<float>(at);
+        at = 52;
+        for (auto& color : window.cornerColors)
+            color = header->Read<float>(at);
+        window.rotation = header->Read<float>(at);
+        window.pivotX = header->Read<float>(at);
+        window.pivotY = header->Read<float>(at);
+
+        at = 0;
+        window.textureId = quad->Read<uint32_t>(at);
+        for (auto& uv : window.uv)
+            uv = quad->Read<float>(at);
+        for (auto& uv : window.maskUv)
+            uv = quad->Read<float>(at);
+        window.textureId3 = quad->Read<uint32_t>(at);
+        window.maskTextureId = quad->Read<uint32_t>(at);
+        window.flags = quad->Read<uint32_t>(at);
+        windows.push_back(std::move(window));
     }
 
-    float ReadF32(const uint8_t* p, bool littleEndian)
-    {
-        const uint32_t bits = ReadU32(p, littleEndian);
-        float value;
-        std::memcpy(&value, &bits, sizeof(value));
-        return value;
-    }
-
-    const CMChunk* FindResourceByCrc(const CMChunk& node, uint32_t crc)
-    {
-        if (node.GetMaskedID() == GenSub_Resource)
-        {
-            const CMChunk* header = node.FindChild(GenSub_ResourceHeader);
-            if (header)
-            {
-                try
-                {
-                    if (CMChunkResourceHeader(*header).GetCRC() == crc)
-                        return &node;
-                }
-                catch (const std::exception&)
-                {
-                }
-            }
-        }
-        for (const CMChunk& child : node.children)
-        {
-            if (const CMChunk* found = FindResourceByCrc(child, crc))
-                return found;
-        }
-        return nullptr;
-    }
-
-    const uint8_t* ChunkPayload(const CMChunk& chunk, const std::vector<uint8_t>& packageBytes, size_t& outSize)
-    {
-        const size_t headerSize = chunk.HeaderSize();
-        if (chunk.offset + headerSize + chunk.length <= packageBytes.size())
-        {
-            outSize = chunk.length;
-            return packageBytes.data() + chunk.offset + headerSize;
-        }
-        if (chunk.offset + chunk.length <= packageBytes.size() && chunk.length > headerSize)
-        {
-            outSize = chunk.length - headerSize;
-            return packageBytes.data() + chunk.offset + headerSize;
-        }
-        if (chunk.offset + chunk.length <= packageBytes.size())
-        {
-            outSize = chunk.length;
-            return packageBytes.data() + chunk.offset;
-        }
-        outSize = 0;
-        return nullptr;
-    }
-
-    void ParseWindow(const CMChunk& windowNode, const std::vector<uint8_t>& packageBytes, bool littleEndian,
+    void CollectWindows(const CMChunk& node,
         std::vector<HudPreview::Window2D>& out)
     {
-        const CMChunk* header = nullptr;
-        const CMChunk* twoD = nullptr;
-        for (const CMChunk& child : windowNode.children)
-        {
-            if (child.GetMaskedID() == kHudWindowHeader)
-                header = &child;
-            else if (child.GetMaskedID() == kHud2DWindow)
-                twoD = &child;
-        }
-        if (!header || !twoD)
-            return;
-
-        size_t payloadSize = 0;
-        const uint8_t* payload = ChunkPayload(*header, packageBytes, payloadSize);
-        if (!payload || payloadSize < 136)
-            return;
-
-        const uint32_t windowParts = ReadU32(payload + 0, littleEndian);
-        if (!(windowParts & kImage2D))
-            return;
-
-        HudPreview::Window2D w;
-        w.x = ReadF32(payload + 12, littleEndian);
-        w.y = ReadF32(payload + 16, littleEndian);
-        w.width = ReadF32(payload + 20, littleEndian);
-        w.height = ReadF32(payload + 24, littleEndian);
-        for (int i = 0; i < 16; ++i)
-            w.cornerColors[i] = ReadF32(payload + 52 + i * 4, littleEndian);
-        w.rotation = ReadF32(payload + 116, littleEndian);
-        w.pivotX = ReadF32(payload + 120, littleEndian);
-        w.pivotY = ReadF32(payload + 124, littleEndian);
-
-        size_t twoSize = 0;
-        const uint8_t* twoPayload = ChunkPayload(*twoD, packageBytes, twoSize);
-        if (!twoPayload || twoSize < 80)
-            return;
-
-        w.textureId = ReadU32(twoPayload + 0, littleEndian);
-        for (int i = 0; i < 8; ++i)
-            w.uv[i] = ReadF32(twoPayload + 4 + i * 4, littleEndian);
-        for (int i = 0; i < 8; ++i)
-            w.maskUv[i] = ReadF32(twoPayload + 36 + i * 4, littleEndian);
-        w.textureId3 = ReadU32(twoPayload + 68, littleEndian);
-        w.maskTextureId = ReadU32(twoPayload + 72, littleEndian);
-        w.flags = ReadU32(twoPayload + 76, littleEndian);
-        out.push_back(w);
-    }
-
-    void CollectWindows(const CMChunk& node, const std::vector<uint8_t>& packageBytes, bool littleEndian,
-        std::vector<HudPreview::Window2D>& out)
-    {
-        if (node.GetMaskedID() == kHudWindow)
-            ParseWindow(node, packageBytes, littleEndian, out);
+        if (node.GetMaskedID() == HUD_Window)
+            ParseWindow(node, out);
         for (const CMChunk& child : node.children)
-            CollectWindows(child, packageBytes, littleEndian, out);
+            CollectWindows(child, out);
     }
 }
 
@@ -172,46 +89,28 @@ void HudPreview::UploadTexture(Window2D& window, const RZTexture& texture)
 
 void HudPreview::Load(const PKPackage& package, const CMChunkResourceHeader& resource, const CMChunk* selected)
 {
-    const std::vector<uint8_t> packageBytes = package.Serialize();
-    const bool littleEndian = package.isLittleEndian;
-    windows.clear();
+    const ResourceReference identity{resource.GetRawResourceType(), resource.GetCRC()};
+    const auto source = ResolveResources(package, {}, {identity}, &resource);
+    if (const auto found = source.find(identity.Key()); found != source.end() && found->second)
+        CollectWindows(*found->second.chunk, windows);
+    else if (selected)
+        CollectWindows(*selected, windows);
 
-    if (selected)
-        CollectWindows(*selected, packageBytes, littleEndian, windows);
-
-    if (windows.empty())
+    std::vector<ResourceReference> textures;
+    for (const auto& window : windows)
+        textures.push_back({kCMResourceType_Texture, window.textureId});
+    const auto locations = ResolveResources(package, dependencies, textures, &resource);
+    for (auto& window : windows)
     {
-        for (const CMChunk& root : package.rootChunks)
-        {
-            if (const CMChunk* resourceRoot = FindResourceByCrc(root, resource.GetCRC()))
-            {
-                CollectWindows(*resourceRoot, packageBytes, littleEndian, windows);
-                if (!windows.empty())
-                    break;
-            }
-        }
-    }
-
-    if (windows.empty())
-    {
-        for (const CMChunk& root : package.rootChunks)
-            CollectWindows(root, packageBytes, littleEndian, windows);
-    }
-
-    for (Window2D& w : windows)
-    {
-        if (!w.textureId)
+        const auto match = locations.find(ResourceReference{kCMResourceType_Texture, window.textureId}.Key());
+        if (match == locations.end() || !match->second)
             continue;
         try
         {
-            const auto header = RZTexture::FindHeader(package, w.textureId, resource.GetLanguageMask(),
-                resource.GetQualityLevel());
-            if (header)
-            {
-                const RZTexture tex = RZTexture::Load(package, *header);
-                w.textureName = header->GetName();
-                UploadTexture(w, tex);
-            }
+            const CMChunkResourceHeader header(*match->second.header);
+            const auto texture = RZTexture::Load(*match->second.package, header);
+            window.textureName = header.GetName();
+            UploadTexture(window, texture);
         }
         catch (const std::exception&)
         {
@@ -219,19 +118,21 @@ void HudPreview::Load(const PKPackage& package, const CMChunkResourceHeader& res
     }
 }
 
-void HudPreview::Update(const PackageSession& session)
+void HudPreview::Update(const PackageSession& session, const std::vector<const PKPackage*>& packages)
 {
     const SelectionKey key = SelectionKey::Of(session);
-    if (key == shown)
+    if (key == shown && (!active || dependencies == packages))
         return;
     Clear();
     shown = key;
+    dependencies = packages;
     if (!key.package || !key.chunk)
         return;
     try
     {
         const auto resource = session.SelectedResource();
-        if (!resource || resource->GetResourceType() != kResourceTypeHud)
+        if (!resource || (resource->GetResourceType() != kCMResourceType_HUD &&
+                          resource->GetResourceType() != kCMResourceType_LegacyHUD))
             return;
         active = true;
         name = resource->GetName();

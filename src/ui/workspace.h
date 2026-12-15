@@ -6,8 +6,12 @@
 #include "package/bulk_export.h"
 #include "package/package_session.h"
 #include "package/package_search.h"
+#include "scene/scene_preview.h"
 #include "texture/texture.h"
 #include "Resource/TextureUsage.h"
+#include "Resource/ResourceLookup.h"
+#include "Resource/RZParamGraph.h"
+#include "Resource/RZAnimCue.h"
 #include "ui/widgets.h"
 #include "ui/string_editor.h"
 #include <optional>
@@ -47,12 +51,25 @@ private:
     bool IsBusy() const;
     bool IsReady() const;
 
+    struct PackageSlot
+    {
+        PackageSession session;
+        std::string title;
+        std::string search;
+    };
+
     void PollBackgroundWork();
     void LogSessionChanges();
     void LogStatusNow();
     void RefreshSelection();
 
-    void OpenPackage();
+    void OpenPackage(bool focus = true);
+    void BeginPackageLoad(const std::string& path, bool focus);
+    void AddPackage(PackageSession loaded, bool focus);
+    void FocusPackage(size_t index);
+    const PackageSession& PackageAt(size_t index) const;
+    std::optional<size_t> FindOpenPackage(const std::string& path) const;
+    std::vector<const PKPackage*> DependencyPackages() const;
     void SavePackage(bool chooseDestination);
     void BeginExtractAll();
     void ExtractSelectedTexture(ImageFormat format);
@@ -60,6 +77,17 @@ private:
     void ApplyTextureReplacement();
     void ExtractSelectedAudio();
     void PlaySelectedAudio();
+    void PlayCutscene();
+    void DrawSceneDependencies();
+    void RefreshAssetLayout(bool selectionChanged, const std::vector<const PKPackage*>& dependencies);
+    void DrawAssetReferences();
+    void DrawParamGraph();
+    void DrawAnimCue();
+    void NavigateAssetLink();
+    void OpenAssetLink(const PKPackage& package, const CMChunk& chunk);
+    std::vector<SceneResourceNeed> MissingAssetReferences() const;
+    void OpenDependencyDialog(bool cutscene);
+    void CloseSceneDependencies();
 
     void DrawMainColumn(float width, float height);
     void DrawChunkPanel();
@@ -79,15 +107,36 @@ private:
     void DrawBusyOverlay();
     void DrawReplaceTextureDialog();
     void DrawExtractAllDialog();
-    void DrawDiscardChangesDialog();
     void DrawErrorDialog();
 
     GLFWwindow* window;
     PackageSession session;
+    PackageSession incomingPackage;
+    std::vector<PackageSlot> packages;
+    size_t focusedPackage = 0;
+    std::optional<size_t> requestedPackage;
+    bool focusIncomingPackage = true;
+    bool packageListChanged = false;
+    bool revealFocusedPackage = false;
+    bool sceneDependencyDialog = false;
+    bool referenceDependencyDialog = false;
+    std::optional<SelectionKey> pendingAssetLink;
+    std::optional<RZParamGraph> paramGraph;
+    const CMChunk* shownGraph = nullptr;
+    uint64_t graphRevision = 0;
+    size_t graphNode = 0;
+    std::string graphError;
+    std::vector<ResourceReference> assetReferences;
+    ResourceLocations assetLocations;
+    std::string referenceError;
+    bool showAnimCue = false;
+    std::string cueError;
+    std::vector<RZAnimCueEntry> cueEntries;
     TexturePreview texturePreview;
     StringEditor stringEditor;
     ModelPreview modelPreview;
     HudPreview hudPreview;
+    ScenePreview scenePreview;
     AudioPlayer player;
     DebugLog log;
     PaneSizes panes;
@@ -114,10 +163,6 @@ private:
     std::optional<BulkExportCounts> extractCounts;
 
     std::optional<PendingReplacement> replacement;
-    bool confirmDiscard = false;
-    bool discardApproved = false;
-    Command deferred = Command::None;
-
     std::string loggedStatus;
     std::string loggedError;
     bool loggedLoading = false;

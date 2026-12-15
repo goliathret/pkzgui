@@ -407,7 +407,8 @@ ModelPreview::~ModelPreview()
     Clear();
 }
 
-void ModelPreview::Update(const PackageSession& session, bool viewingTexture)
+void ModelPreview::Update(const PackageSession& session, bool viewingTexture,
+                          const std::vector<const PKPackage*>& packages)
 {
     const SelectionKey key = SelectionKey::Of(session);
     if (viewingTexture && active && key.package == shown.package)
@@ -416,8 +417,18 @@ void ModelPreview::Update(const PackageSession& session, bool viewingTexture)
         return;
     }
     const bool returning = std::exchange(browsingTexture, false);
-    if (key == shown)
+    if (key == shown && (loadedDependencies == packages || !animationHierarchyCRC || error.empty()))
+    {
+        if (loadedDependencies != packages)
+        {
+            loadedDependencies = packages;
+            if (!materials.empty())
+                if (const auto owner = session.SelectedResource())
+                    ResolveTextures(*key.package, *owner);
+        }
         return;
+    }
+    loadedDependencies = packages;
     hiddenEdits.erase(std::remove_if(hiddenEdits.begin(), hiddenEdits.end(),
                           [&](const HiddenMaterialEdit& edit) { return edit.package != key.package; }),
         hiddenEdits.end());
@@ -430,6 +441,8 @@ void ModelPreview::Update(const PackageSession& session, bool viewingTexture)
         if (sameModel && key.revision == shown.revision)
         {
             shown = key;
+            if (!materials.empty())
+                ResolveTextures(*key.package, *destination);
             return;
         }
     }
@@ -450,10 +463,15 @@ void ModelPreview::Update(const PackageSession& session, bool viewingTexture)
             return;
         const uint32_t type = resource->GetResourceType();
         if (type != kCMResourceType_Geometry && type != kCMResourceType_Hierarchy &&
-            !RZEnvironment::IsEnvironment(*resource))
+            type != kCMResourceType_HAnim && !RZEnvironment::IsEnvironment(*resource))
             return;
         active = true;
         name = resource->GetName();
+        if (type == kCMResourceType_HAnim)
+        {
+            LoadAnimationPreview(*key.package, *resource);
+            return;
+        }
         if (type == kCMResourceType_Geometry)
             shownGeometry = *resource;
         if (type == kCMResourceType_Hierarchy)
@@ -521,45 +539,72 @@ void ModelPreview::Load(const PKPackage& package, const CMChunkResourceHeader& r
     if (bytes > kGeometryBudget)
         throw std::runtime_error("Model exceeds the 128 MiB preview budget.");
 
-    // Resolve all slots in one pass, preferring this model's language and quality variant.
-    for (const auto& material : geometry.materials)
-    {
-        if (material.textureCRC)
-            textureTargets.emplace(material.textureCRC, nullptr);
-        for (const auto& sampler : material.samplers)
-            if (sampler.crc)
-                textureTargets.emplace(sampler.crc, nullptr);
-    }
-    package.ForEachChunk([&](const CMChunk& chunk) {
-        const auto* raw = chunk.GetMaskedID() == GenSub_Resource ? chunk.FindChild(GenSub_ResourceHeader) : nullptr;
-        if (!raw)
-            return;
-        const CMChunkResourceHeader header(*raw);
-        auto slot = textureTargets.find(header.GetCRC());
-        if (slot != textureTargets.end() && header.GetResourceType() == kCMResourceType_Texture &&
-            (!slot->second || (header.GetLanguageMask() == resource.GetLanguageMask() &&
-                               header.GetQualityLevel() == resource.GetQualityLevel())))
-            slot->second = &chunk;
-    });
     materials.resize(geometry.materials.size());
-    for (size_t i = 0; i < materials.size(); ++i)
-        if (const auto* target = TextureTarget(geometry.materials[i].textureCRC))
-            materials[i].packageTexture.emplace(*target->FindChild(GenSub_ResourceHeader));
+    ResolveTextures(package, resource);
     if (environment && !geometry.meshes.empty())
         selectedMaterial = int(geometry.meshes[0].material);
     frameOnDraw = true;
 }
 
-const CMChunk* ModelPreview::TextureTarget(uint32_t samplerCRC) const
+bool ModelPreview::HasMissingBaseTextures() const
 {
-    const auto target = textureTargets.find(samplerCRC);
-    return target == textureTargets.end() ? nullptr : target->second;
+    return error.empty() && std::any_of(geometry.meshes.begin(), geometry.meshes.end(), [&](const auto& mesh) {
+        if (!mesh.hasUV || mesh.material >= materials.size())
+            return false;
+        const auto& material = materials[mesh.material];
+        const auto& info = geometry.materials[mesh.material];
+        return info.textureCRC && info.textureCRC != UINT32_MAX && !material.packageTexture &&
+            !(material.useRetexture && material.retexture.id);
+    });
 }
 
-const CMChunk* ModelPreview::TakeTextureLink(const PackageSession& session)
+std::vector<ResourceReference> ModelPreview::TextureReferences() const
 {
-    const auto* target = std::exchange(textureLink, nullptr);
-    return SelectionKey::Of(session) == shown ? target : nullptr;
+    std::vector<ResourceReference> references;
+    for (const auto& material : geometry.materials)
+    {
+        references.push_back({kCMResourceType_Texture, material.textureCRC});
+        for (const auto& sampler : material.samplers)
+            references.push_back({kCMResourceType_Texture, sampler.crc});
+    }
+    return references;
+}
+
+void ModelPreview::ResolveTextures(const PKPackage& package, const CMChunkResourceHeader& resource)
+{
+    textureTargets = ResolveResources(package, loadedDependencies, TextureReferences(), &resource);
+    for (size_t i = 0; i < materials.size(); ++i)
+    {
+        auto& material = materials[i];
+        const auto* target = TextureLocation(geometry.materials[i].textureCRC);
+        const auto* source = target ? target->package : nullptr;
+        const auto header = target ? std::optional<CMChunkResourceHeader>(*target->header) : std::nullopt;
+        if (material.texturePackage == source && (!header || (material.packageTexture && material.packageTexture->IsSameResource(*header))))
+            continue;
+        material.texturePackage = source;
+        material.packageTexture = header;
+        renderer.DeleteTexture(material.texture);
+        material.textureRequested = false;
+        InvalidateLayerBase(i);
+    }
+}
+
+const CMChunk* ModelPreview::TextureTarget(uint32_t samplerCRC) const
+{
+    const auto* location = TextureLocation(samplerCRC);
+    return location && location->package == shown.package ? location->chunk : nullptr;
+}
+
+const ResourceLocation* ModelPreview::TextureLocation(uint32_t samplerCRC) const
+{
+    const auto found = textureTargets.find(ResourceReference{kCMResourceType_Texture, samplerCRC}.Key());
+    return found != textureTargets.end() && found->second ? &found->second : nullptr;
+}
+
+ResourceLocation ModelPreview::TakeTextureLink(const PackageSession& session)
+{
+    const auto target = std::exchange(textureLink, {});
+    return SelectionKey::Of(session) == shown ? target : ResourceLocation{};
 }
 
 void ModelPreview::SelectEnvironmentPart(size_t part)
@@ -592,7 +637,37 @@ void ModelPreview::SelectMaterial(size_t material)
 
 void ModelPreview::LoadHierarchy(const PKPackage& package, const CMChunkResourceHeader& resource)
 {
-    const auto skeleton = RZHierarchy::Load(package, resource);
+    LoadHierarchyPose(RZHierarchy::Load(package, resource));
+}
+
+void ModelPreview::LoadAnimationPreview(const PKPackage& package, const CMChunkResourceHeader& resource)
+{
+    const auto* chunk = package.FindChunkIf([&](const CMChunk& node) {
+        const auto* raw = node.GetMaskedID() == GenSub_Resource ? node.FindChild(GenSub_ResourceHeader) : nullptr;
+        return raw && CMChunkResourceHeader(*raw).IsSameResource(resource);
+    });
+    if (!chunk)
+        throw std::runtime_error("Animation resource header could not be found.");
+    auto clip = RZHAnim::Load(package, *chunk, RZHAnim::LoadMode::Metadata);
+    animationHierarchyCRC = clip.info.hierarchyCRC;
+    if (clip.IsAdditive())
+        throw std::runtime_error("This additive animation requires a base pose.");
+    const ResourceReference rig{kCMResourceType_Hierarchy, animationHierarchyCRC};
+    const auto matches = ResolveResources(package, loadedDependencies, {rig}, &resource);
+    const auto match = matches.find(rig.Key());
+    if (match == matches.end() || !match->second)
+        throw std::runtime_error("Load the package containing this animation’s hierarchy to play it.");
+    animationSkeleton = RZHierarchy::Load(*match->second.package, CMChunkResourceHeader(*match->second.header));
+    const auto mapped = clip.Map(*animationSkeleton);
+    if (mapped.empty() || std::any_of(mapped.begin(), mapped.end(), [](int bone) { return bone < 0; }))
+        throw std::runtime_error("This animation’s tracks do not match the loaded hierarchy.");
+    LoadHierarchyPose(*animationSkeleton);
+    animationChoices.push_back({std::move(clip), chunk, &package});
+    SelectAnimation(0);
+}
+
+void ModelPreview::LoadHierarchyPose(const RZHierarchy& skeleton)
+{
     std::vector<CMTransforms> bind;
     for (const auto& bone : skeleton.bones)
         bind.push_back(bone.bind);
@@ -626,6 +701,7 @@ void ModelPreview::Clear()
     boneNames.clear();
     boneCount = 0;
     isHierarchy = false;
+    animationHierarchyCRC = 0;
     animationPlaying = false;
     animationTime = 0;
     selectedAnimation = -1;
@@ -644,7 +720,7 @@ void ModelPreview::Clear()
     shown = {};
     browsingTexture = false;
     textureTargets.clear();
-    textureLink = nullptr;
+    textureLink = {};
     shownGeometry.reset();
     environment.reset();
     environmentPart = 0;
@@ -794,7 +870,8 @@ void ModelPreview::ClearRetexture(size_t index)
 
 void ModelPreview::ApplyRetexture(PackageSession& session, size_t index)
 {
-    if (SelectionKey::Of(session) != shown || index >= materials.size() || !materials[index].packageTexture)
+    if (SelectionKey::Of(session) != shown || index >= materials.size() ||
+        !materials[index].packageTexture || materials[index].texturePackage != shown.package)
         throw std::runtime_error("Select a material with a texture in this package first.");
     const MaterialState& material = materials[index];
     if (material.retexturePath.empty())
@@ -1149,7 +1226,7 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
             }
             if (!state.packageTexture)
                 continue;
-            if (auto image = LoadGlbTexture(*shown.package, *state.packageTexture, src.materials[mi].name, mi))
+            if (auto image = LoadGlbTexture(*state.texturePackage, *state.packageTexture, src.materials[mi].name, mi))
                 images.push_back(std::move(*image));
         }
     }
@@ -1305,13 +1382,13 @@ unsigned int ModelPreview::MaterialTexture(size_t index)
     if (material.textureRequested)
         return material.texture.id;
     material.textureRequested = true;
-    if (!material.packageTexture || !shown.package)
+    if (!material.packageTexture || !material.texturePackage)
         return 0;
 
     const CMChunkMaterialInfo& info = geometry.materials[index];
     try
     {
-        const RZTexture texture = RZTexture::Load(*shown.package, *material.packageTexture);
+        const RZTexture texture = RZTexture::Load(*material.texturePackage, *material.packageTexture);
         if (!texture.desc.Is2D() || texture.desc.width > ModelRenderer::kMaxTextureSize ||
             texture.desc.height > ModelRenderer::kMaxTextureSize)
             throw std::runtime_error("Unsupported or oversized material texture.");
