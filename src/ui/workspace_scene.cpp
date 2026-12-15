@@ -41,14 +41,17 @@ void Workspace::DrawSceneDependencies()
     }
     else
     {
-        ImGui::Text("%zu required assets are missing from the loaded packages.", needs.size());
+        if (referenceDependencyDialog)
+            ImGui::Text("%zu references have no match in the open packages.", needs.size());
+        else
+            ImGui::Text("%zu cutscene assets have no match in the open packages.", needs.size());
         ImGui::BeginDisabled(loading);
         if (ImGui::Button("Pick package file..."))
             try { OpenPackage(false); }
             catch (const std::exception& ex) { session.error = ex.what(); }
         if (loading)
             ImGui::TextDisabled("Loading package...");
-        if (ImGui::TreeNode("Missing assets"))
+        if (ImGui::TreeNode("Unresolved references"))
         {
             for (const auto& need : needs)
                 ImGui::Text("%s %s", need.label.c_str(), HexString(need.crc).c_str());

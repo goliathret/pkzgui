@@ -285,10 +285,10 @@ void TexturePreview::Clear()
 
 void TexturePreview::Draw() const
 {
-    ImGui::TextWrapped("%s", name.c_str());
+    SelectableText("##Texture name", name);
     if (!error.empty())
     {
-        ImGui::TextWrapped("Preview unavailable: %s", error.c_str());
+        SelectableText("##Preview error", "Preview unavailable: " + error);
         return;
     }
     if (descriptor.IsVolume())

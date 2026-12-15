@@ -736,7 +736,7 @@ void ModelPreview::Clear()
 
 void ModelPreview::Draw()
 {
-    ImGui::TextWrapped("%s", name.c_str());
+    SelectableText("##Model name", name);
     if (!error.empty())
     {
         ImGui::TextDisabled("Preview unavailable. See Debug log.");

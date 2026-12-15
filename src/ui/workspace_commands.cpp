@@ -288,14 +288,15 @@ void Workspace::AddPackage(PackageSession loaded, bool focus)
         if (const auto* catalogChunk = root->FindChild(Gen_PackagesInfo))
             loaded.selected = catalogChunk;
     auto title = PackageTitle(loaded);
+    log.Add(loaded.status);
     if (packages.empty())
     {
         session = std::move(loaded);
+        loggedStatus = session.status;
         packages.push_back({{}, std::move(title), {}});
     }
     else
     {
-        log.Add(loaded.status);
         packages.push_back({std::move(loaded), std::move(title), {}});
         if (focus)
             FocusPackage(packages.size() - 1);
@@ -313,6 +314,7 @@ void Workspace::FocusPackage(size_t index)
     auto& next = packages[index];
     focusedPackage = index;
     session = std::move(next.session);
+    loggedStatus = session.status;
     std::snprintf(searchText, sizeof(searchText), "%s", next.search.c_str());
     tree = {};
     tree.reveal = !searchText[0];

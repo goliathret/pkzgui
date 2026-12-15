@@ -145,7 +145,7 @@ void Workspace::DrawPackageCatalog(const CMChunk& chunk)
         const uint32_t id = *catalogEntry;
         const auto& entry = catalog->entries.at(id);
         const auto path = CatalogPackagePath(std::filesystem::u8path(session.path).parent_path(), entry.name);
-        ImGui::TextWrapped("%s", entry.name.c_str());
+        SelectableText("##Package name", entry.name);
         ImGui::TextDisabled("Package ID %u", id);
         if (path.empty())
             ImGui::TextDisabled("File unavailable beside this catalog");

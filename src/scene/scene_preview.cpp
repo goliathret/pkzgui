@@ -498,7 +498,7 @@ void ScenePreview::UpdateSceneTime(AudioPlayer& player, const std::optional<RZAu
 Command ScenePreview::Draw(AudioPlayer& player, const std::optional<RZAudioSample>& audio)
 {
     ImGui::PushID(shown.chunk);
-    ImGui::TextWrapped("%s", title.c_str());
+    SelectableText("##Scene name", title);
     Command command = Command::None;
     try
     {
@@ -549,7 +549,7 @@ Command ScenePreview::Draw(AudioPlayer& player, const std::optional<RZAudioSampl
         error = ex.what();
     }
     if (!error.empty())
-        ImGui::TextWrapped("%s", error.c_str());
+        SelectableText("##Scene error", error);
     ImGui::PopID();
     return command;
 }

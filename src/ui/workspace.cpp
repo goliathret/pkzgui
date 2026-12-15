@@ -74,7 +74,7 @@ namespace
     }
 }
 
-Workspace::Workspace(GLFWwindow* window) : window(window)
+Workspace::Workspace(GLFWwindow* window) : window(window), loggedStatus(session.status)
 {
 }
 
@@ -450,7 +450,7 @@ void Workspace::DrawInspectorTitle()
             ImGui::TableSetupColumn("Actions", ImGuiTableColumnFlags_WidthFixed);
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(title.c_str());
+            SelectableText("##Resource title", title);
             ImGui::SetItemTooltip("%s", title.c_str());
             ImGui::TextDisabled("Texture");
             ImGui::TableNextColumn();
@@ -464,7 +464,7 @@ void Workspace::DrawInspectorTitle()
         ImGui::Separator();
         return;
     }
-    ImGui::TextUnformatted(title.c_str());
+    SelectableText("##Resource title", title);
     ImGui::SetItemTooltip("%s", title.c_str());
     if (resource)
     {

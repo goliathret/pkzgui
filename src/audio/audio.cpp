@@ -411,7 +411,7 @@ void AudioPlayer::Stop()
 
 Command DrawAudioPreview(const RZAudioSample& sample, AudioPlayer& player)
 {
-    ImGui::TextWrapped("%s", sample.name.c_str());
+    SelectableText("##Audio name", sample.name);
     ImGui::TextDisabled("%u Hz, %u channels", sample.format.samplesPerSec, sample.format.channels);
 
     const ImGuiStyle& style = ImGui::GetStyle();

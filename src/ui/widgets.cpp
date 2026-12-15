@@ -1,11 +1,49 @@
 #include "ui/widgets.h"
 #include "package/package_search.h"
+#include "imgui_internal.h"
 #include <algorithm>
+#include <cfloat>
 #include <cstdio>
 #include <utility>
 
 namespace
 {
+    void DrawReadOnlyText(const char* label, const std::string& text, ImVec2 size)
+    {
+        const auto id = ImGui::GetID(label);
+        const auto* before = ImGui::GetInputTextState(id);
+        const int previousStart = before ? before->GetSelectionStart() : 0;
+        const int previousEnd = before ? before->GetSelectionEnd() : 0;
+
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+        constexpr auto flags = ImGuiInputTextFlags_ReadOnly;
+        // Dear ImGui's read-only input reads the supplied buffer without editing it.
+        auto* buffer = const_cast<char*>(text.c_str());
+        if (size.y)
+            ImGui::InputTextMultiline(label, buffer, text.size() + 1, size, flags | ImGuiInputTextFlags_WordWrap);
+        else
+        {
+            ImGui::SetNextItemWidth(size.x);
+            ImGui::InputText(label, buffer, text.size() + 1, flags);
+        }
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor();
+
+        const auto* state = ImGui::GetInputTextState(id);
+        if (!state || ImGui::GetActiveID() != id || !state->HasSelection())
+            return;
+        const int start = state->GetSelectionStart(), end = state->GetSelectionEnd();
+        const bool released = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+        const bool keyboardSelection = !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
+            (start != previousStart || end != previousEnd);
+        const auto first = static_cast<size_t>(std::min(start, end));
+        const auto last = static_cast<size_t>(std::max(start, end));
+        if ((released || keyboardSelection) && first < last && last <= text.size())
+            ImGui::SetClipboardText(text.substr(first, last - first).c_str());
+    }
+
     bool FindChunkPath(const CMChunk& chunk, const CMChunk* selected, std::vector<const CMChunk*>& path)
     {
         path.push_back(&chunk);
@@ -70,6 +108,23 @@ void PanelTitle(const char* title)
     ImGui::Separator();
 }
 
+void SelectableText(const char* id, const std::string& text, bool wrap)
+{
+    if (text.empty())
+    {
+        ImGui::TextUnformatted("");
+        return;
+    }
+    const float available = std::max(1.f, ImGui::GetContentRegionAvail().x);
+    const float textWidth = ImGui::CalcTextSize(text.c_str()).x + 1;
+    const bool multiline = wrap && (textWidth > available || text.find('\n') != std::string::npos);
+    const float wrapWidth = std::max(1.f, available - ImGui::GetStyle().ScrollbarSize);
+    const float height = multiline ? ImGui::CalcTextSize(text.c_str(), nullptr, false, wrapWidth).y + 1 : 0;
+    ImGui::PushID(text.c_str());
+    DrawReadOnlyText(id, text, ImVec2(multiline ? available : std::min(available, textWidth), height));
+    ImGui::PopID();
+}
+
 std::string HexString(uint64_t value)
 {
     char text[32];
@@ -102,11 +157,13 @@ void EndFieldTable()
 void FieldRow(const char* name, const std::string& value)
 {
     ImGui::TableNextRow();
+    ImGui::PushID(ImGui::TableGetRowIndex());
     ImGui::TableSetColumnIndex(0);
-    ImGui::TextDisabled("%s", name);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    SelectableText("##Field name", name);
+    ImGui::PopStyleColor();
     ImGui::TableSetColumnIndex(1);
-    ImGui::PushID(name);
-    ImGui::TextWrapped("%s", value.c_str());
+    SelectableText("##Value", value);
     if (ImGui::BeginPopupContextItem("##Copy value"))
     {
         if (ImGui::MenuItem("Copy value"))
@@ -153,11 +210,41 @@ void DebugLog::Add(std::string message)
 
 void DebugLog::Draw()
 {
-    const bool following = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
     PanelTitle("Debug log");
-    for (const std::string& message : messages)
-        ImGui::TextWrapped("%s", message.c_str());
-    if (changed && following)
-        ImGui::SetScrollHereY(1);
-    changed = false;
+    constexpr auto label = "##Log text";
+    const auto id = ImGui::GetID(label);
+    const auto* parent = ImGui::GetCurrentWindow();
+    auto& windows = ImGui::GetCurrentContext()->Windows;
+    const auto findInput = [&]() -> ImGuiWindow* {
+        for (auto* window : windows)
+            if (window->ParentWindow == parent && window->ChildId == id)
+                return window;
+        return nullptr;
+    };
+    auto* input = findInput();
+    auto* state = ImGui::GetInputTextState(id);
+    const bool active = ImGui::GetActiveID() == id;
+    const bool selecting = active && (ImGui::IsMouseDown(ImGuiMouseButton_Left) ||
+                                    ImGui::IsMouseReleased(ImGuiMouseButton_Left));
+    const bool following = (!input || input->Scroll.y >= input->ScrollMax.y) &&
+        !(active && state && state->HasSelection());
+    const bool updated = changed && !selecting;
+    if (updated)
+    {
+        std::string next;
+        for (auto message = messages.begin(); message != messages.end(); ++message)
+        {
+            if (message != messages.begin())
+                next += '\n';
+            next += *message;
+        }
+        if (active && state && next.compare(0, text.size(), text) != 0)
+            state->ReloadUserBufAndMoveToEnd();
+        text = std::move(next);
+        changed = false;
+    }
+    DrawReadOnlyText(label, text, ImVec2(-FLT_MIN, -FLT_MIN));
+    if (updated && following)
+        if (auto* view = input ? input : findInput())
+            ImGui::SetScrollY(view, view->DC.CursorMaxPos.y - view->DC.CursorStartPos.y);
 }

@@ -14,7 +14,11 @@ const CMChunk* OwningResource(const PKPackage& package, const CMChunk& chunk)
 
 std::string ReferenceType(ResourceReference reference)
 {
-    return ToString(static_cast<CMResourceType>(reference.type));
+    auto name = ToString(static_cast<CMResourceType>(reference.type));
+    constexpr char prefix[] = "kCMResourceType_";
+    if (name.rfind(prefix, 0) == 0)
+        return name.substr(sizeof(prefix) - 1);
+    return name.rfind("Unknown(", 0) == 0 ? "Type " + HexString(reference.type) : name;
 }
 
 std::string NodeName(const RZParamGraph::Node& node)
@@ -134,7 +138,12 @@ void Workspace::DrawAssetReferences()
 {
     if (assetReferences.empty() && referenceError.empty())
         return;
-    const auto title = "Asset references (" + std::to_string(assetReferences.size()) + ")###Asset references";
+    const auto unresolved = std::count_if(assetLocations.begin(), assetLocations.end(),
+        [](const auto& item) { return !item.second; });
+    auto title = "Asset references (" + std::to_string(assetReferences.size());
+    if (unresolved)
+        title += ", " + std::to_string(unresolved) + " unresolved";
+    title += ")###Asset references";
     if (!InspectorSection(title.c_str(), true))
         return;
     if (!referenceError.empty())
@@ -142,8 +151,7 @@ void Workspace::DrawAssetReferences()
         ImGui::TextWrapped("%s", referenceError.c_str());
         return;
     }
-    if (std::any_of(assetLocations.begin(), assetLocations.end(), [](const auto& item) { return !item.second; }) &&
-        ImGui::SmallButton("Load dependency package..."))
+    if (unresolved && ImGui::SmallButton("Open another package..."))
         OpenDependencyDialog(false);
     const float height = std::min(9.f, float(assetReferences.size()) + 1.f) * ImGui::GetTextLineHeightWithSpacing();
     if (!ImGui::BeginTable("Asset reference table", 2, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg, ImVec2(0, height)))
@@ -188,9 +196,11 @@ void Workspace::DrawAssetReferences()
                 const auto crc = HexString(reference.crc);
                 const auto name = modelPreview.IsActive() && reference.type == kCMResourceType_Texture
                     ? modelPreview.TextureSourceName(reference.crc) : std::string{};
-                ImGui::TextDisabled("%s", name.empty() ? crc.c_str() : name.c_str());
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+                SelectableText("##Reference", name.empty() ? crc : name, false);
+                ImGui::PopStyleColor();
                 ImGui::SetItemTooltip("%s  %s", crc.c_str(),
-                    found == assetLocations.end() ? "Empty reference" : "Package not loaded");
+                    found == assetLocations.end() ? "Empty reference" : "No matching resource in the open packages");
             }
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(ReferenceType(reference).c_str());
@@ -232,7 +242,7 @@ void Workspace::DrawParamGraph()
         ImGui::EndListBox();
     }
     const auto& node = graph.nodes[graphNode];
-    ImGui::TextWrapped("%s  %s", NodeName(node).c_str(), HexString(node.crc).c_str());
+    SelectableText("##Graph node", NodeName(node) + "  " + HexString(node.crc));
     if (const auto* block = graph.Parameter(node.parameter))
         if (ImGui::TextLink("Open node parameter block"))
             OpenAssetLink(*session.package, *block);

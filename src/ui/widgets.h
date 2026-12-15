@@ -15,13 +15,14 @@ enum class SplitAxis
 void Splitter(const char* id, const ImVec2& size, SplitAxis axis, float& value, float direction = 1.0f);
 bool BeginPanel(const char* id, const ImVec2& size, ImGuiWindowFlags flags = 0);
 void PanelTitle(const char* title);
+void SelectableText(const char* id, const std::string& text, bool wrap = true);
 
 std::string HexString(uint64_t value);
 
 // A collapsible inspector section; true while it is open.
 bool InspectorSection(const char* label, bool defaultOpen = true);
 
-// Name / value rows. Long values wrap; right-click a value to copy it.
+// Drag to copy part of a value or right-click to copy the entire value.
 bool BeginFieldTable(const char* id);
 void EndFieldTable();
 void FieldRow(const char* name, const std::string& value);
@@ -55,5 +56,6 @@ private:
     static constexpr size_t kCapacity = 200;
 
     std::deque<std::string> messages;
+    std::string text;
     bool changed = false;
 };
