@@ -213,12 +213,11 @@ void Application::Run()
             launcher->Draw();
             if (auto request = launcher->TakeOpenRequest())
                 OpenGame(*request);
-            menu.SetEnabled(Command::OpenPackage, false);
-            menu.SetEnabled(Command::MergePackage, false);
-            menu.SetEnabled(Command::Save, false);
-            menu.SetEnabled(Command::SaveAs, false);
-            menu.SetEnabled(Command::ExtractAll, false);
-            menu.SetEnabled(Command::FindPackage, false);
+            for (Command c : {Command::OpenPackage, Command::MergePackage, Command::Save, Command::SaveAs,
+                     Command::ExtractAll, Command::FindPackage, Command::ExtractTexture, Command::ReplaceTexture,
+                     Command::ExtractTextureBmp, Command::ReplaceTextureBmp, Command::ExtractTextureDds,
+                     Command::ReplaceTextureDds, Command::ExtractAudio, Command::PlayAudio, Command::PlayCutscene})
+                menu.SetEnabled(c, false);
         }
         else
         {

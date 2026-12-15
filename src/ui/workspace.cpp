@@ -128,15 +128,15 @@ void Workspace::Draw()
 void Workspace::DrawEmbedded()
 {
     PollBackgroundWork();
-    if (const auto* texture = modelPreview.TakeTextureLink(session); texture && !IsBusy())
+    if (requestedPackage && IsReady())
     {
-        session.selected = texture;
-        searchText[0] = 0;
-        tree.reveal = true;
+        FocusPackage(*requestedPackage);
+        requestedPackage.reset();
     }
+    if (const auto texture = modelPreview.TakeTextureLink(session); texture && !IsBusy())
+        OpenAssetLink(*texture.package, *texture.chunk);
+    NavigateAssetLink();
     NavigateTextureReference();
-    if (deferred != Command::None)
-        Execute(std::exchange(deferred, Command::None));
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::BeginChild("EmbeddedWorkspace", ImVec2(0, 0), ImGuiChildFlags_None);
@@ -159,7 +159,7 @@ void Workspace::DrawEmbedded()
     DrawBusyOverlay();
     DrawReplaceTextureDialog();
     DrawExtractAllDialog();
-    DrawDiscardChangesDialog();
+    DrawSceneDependencies();
     DrawErrorDialog();
 }
 

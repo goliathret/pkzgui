@@ -9,13 +9,6 @@
 struct GLFWwindow;
 class AppMenu;
 
-struct PackageTab
-{
-    std::string path;
-    std::string label;
-    std::unique_ptr<Workspace> workspace;
-};
-
 class GameSession
 {
 public:
@@ -34,23 +27,19 @@ public:
     void ClearCloseRequest() { wantsClose = false; }
 
     void OpenPackagePath(const std::string& path);
-    void Poll();
 
 private:
     void RefreshDataFiles();
     void EnsureMainLoaded();
     void DrawHeader();
-    void DrawPackageTabs();
     void DrawDataPanel(float width, float height);
     void DrawWorkspaceArea(float width, float height);
-    int FindTab(const std::string& path) const;
 
     GLFWwindow* window = nullptr;
     GameEntry entry;
     PackageSession mainPackage;
+    std::unique_ptr<Workspace> workspace;
     std::vector<std::string> dataFiles;
-    std::vector<PackageTab> tabs;
-    int activeTab = -1;
     bool wantsClose = false;
     bool mainLoadStarted = false;
     float dataPanelWidth = 260.0f;

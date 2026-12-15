@@ -14,13 +14,14 @@ namespace
         return ext == ".pkz" || ext == ".pak" || ext == ".PKZ" || ext == ".PAK";
     }
 
-    std::string TabLabel(const std::string& path)
+    std::string FileLabel(const std::string& path)
     {
         return std::filesystem::u8path(path).filename().u8string();
     }
 }
 
-GameSession::GameSession(GLFWwindow* window, GameEntry entry) : window(window), entry(std::move(entry))
+GameSession::GameSession(GLFWwindow* window, GameEntry entry)
+    : window(window), entry(std::move(entry)), workspace(std::make_unique<Workspace>(window))
 {
     RefreshDataFiles();
     EnsureMainLoaded();
@@ -33,7 +34,9 @@ void GameSession::EnsureMainLoaded()
     const auto mainPath = std::filesystem::u8path(entry.path) / "Data" / "Main.pkz";
     if (std::filesystem::exists(mainPath))
     {
-        mainPackage.BeginLoad(mainPath.u8string());
+        const std::string path = mainPath.u8string();
+        mainPackage.BeginLoad(path);
+        workspace->Open(path);
         mainLoadStarted = true;
     }
 }
@@ -54,70 +57,27 @@ void GameSession::RefreshDataFiles()
         dataFiles.push_back(item.path().u8string());
     }
     std::sort(dataFiles.begin(), dataFiles.end(), [](const std::string& a, const std::string& b) {
-        return TabLabel(a) < TabLabel(b);
+        return FileLabel(a) < FileLabel(b);
     });
-}
-
-void GameSession::Poll()
-{
-    mainPackage.PollLoad();
-}
-
-int GameSession::FindTab(const std::string& path) const
-{
-    for (size_t i = 0; i < tabs.size(); ++i)
-        if (tabs[i].path == path)
-            return static_cast<int>(i);
-    return -1;
 }
 
 void GameSession::OpenPackagePath(const std::string& path)
 {
-    if (path.empty())
+    if (path.empty() || !workspace)
         return;
-    const int existing = FindTab(path);
-    if (existing >= 0)
-    {
-        activeTab = existing;
-        return;
-    }
-    PackageTab tab;
-    tab.path = path;
-    tab.label = TabLabel(path);
-    tab.workspace = std::make_unique<Workspace>(window);
-    tab.workspace->Open(path);
-    tabs.push_back(std::move(tab));
-    activeTab = static_cast<int>(tabs.size()) - 1;
+    workspace->Open(path);
 }
 
 void GameSession::Execute(Command command)
 {
-    if (command == Command::OpenPackage)
-    {
-        RefreshDataFiles();
-        return;
-    }
-    if (activeTab >= 0 && activeTab < static_cast<int>(tabs.size()) && tabs[static_cast<size_t>(activeTab)].workspace)
-        tabs[static_cast<size_t>(activeTab)].workspace->Execute(command);
+    if (workspace)
+        workspace->Execute(command);
 }
 
 void GameSession::UpdateMenus(AppMenu& menu) const
 {
-    if (activeTab >= 0 && activeTab < static_cast<int>(tabs.size()) && tabs[static_cast<size_t>(activeTab)].workspace)
-        tabs[static_cast<size_t>(activeTab)].workspace->UpdateMenus(menu);
-    else
-    {
-        menu.SetEnabled(Command::OpenPackage, true);
-        menu.SetEnabled(Command::MergePackage, false);
-        menu.SetEnabled(Command::Save, false);
-        menu.SetEnabled(Command::SaveAs, false);
-        menu.SetEnabled(Command::ExtractAll, false);
-        menu.SetEnabled(Command::FindPackage, false);
-        for (Command command : {Command::ExtractTexture, Command::ReplaceTexture, Command::ExtractTextureBmp,
-                 Command::ReplaceTextureBmp, Command::ExtractTextureDds, Command::ReplaceTextureDds,
-                 Command::ExtractAudio, Command::PlayAudio})
-            menu.SetEnabled(command, false);
-    }
+    if (workspace)
+        workspace->UpdateMenus(menu);
 }
 
 void GameSession::Draw()
@@ -163,6 +123,11 @@ void GameSession::DrawHeader()
         ImGui::SameLine();
         ImGui::TextDisabled("Loading Main.pkz...");
     }
+    else if (mainPackage.package)
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("Main.pkz ready");
+    }
     else if (!mainPackage.error.empty())
     {
         ImGui::SameLine();
@@ -172,52 +137,11 @@ void GameSession::DrawHeader()
     ImGui::PopStyleVar();
 }
 
-void GameSession::DrawPackageTabs()
-{
-    if (tabs.empty())
-        return;
-    if (ImGui::BeginTabBar("PackageTabs", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_AutoSelectNewTabs))
-    {
-        int closeIndex = -1;
-        for (int i = 0; i < static_cast<int>(tabs.size()); ++i)
-        {
-            bool open = true;
-            if (ImGui::BeginTabItem(tabs[static_cast<size_t>(i)].label.c_str(), &open))
-            {
-                activeTab = i;
-                ImGui::EndTabItem();
-            }
-            if (!open)
-                closeIndex = i;
-        }
-        ImGui::EndTabBar();
-        if (closeIndex >= 0)
-        {
-            tabs.erase(tabs.begin() + closeIndex);
-            if (activeTab >= static_cast<int>(tabs.size()))
-                activeTab = static_cast<int>(tabs.size()) - 1;
-            if (activeTab < 0 && !tabs.empty())
-                activeTab = 0;
-        }
-    }
-}
-
 void GameSession::DrawWorkspaceArea(float width, float height)
 {
     ImGui::BeginChild("WorkspaceArea", ImVec2(width, height), ImGuiChildFlags_None);
-    DrawPackageTabs();
-    const float remaining = ImGui::GetContentRegionAvail().y;
-    if (activeTab >= 0 && activeTab < static_cast<int>(tabs.size()) && tabs[static_cast<size_t>(activeTab)].workspace)
-    {
-        ImGui::BeginChild("ActiveWorkspace", ImVec2(0, remaining), ImGuiChildFlags_None);
-        tabs[static_cast<size_t>(activeTab)].workspace->DrawEmbedded();
-        ImGui::EndChild();
-    }
-    else
-    {
-        ImGui::BeginChild("EmptyWorkspace", ImVec2(0, remaining), ImGuiChildFlags_Borders);
-        ImGui::EndChild();
-    }
+    if (workspace)
+        workspace->DrawEmbedded();
     ImGui::EndChild();
 }
 
@@ -225,7 +149,7 @@ void GameSession::DrawDataPanel(float width, float height)
 {
     ImGui::BeginChild("DataPanel", ImVec2(width, height), ImGuiChildFlags_Borders);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-    ImGui::BeginChild("DataInner", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::BeginChild("DataInner", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
 
     ImGui::TextUnformatted("Data packages");
     ImGui::SameLine();
@@ -238,19 +162,13 @@ void GameSession::DrawDataPanel(float width, float height)
 
     for (const auto& path : dataFiles)
     {
-        const std::string name = TabLabel(path);
+        const std::string name = FileLabel(path);
         const bool isMain = name == "Main.pkz" || name == "Main.pak";
-        const int tabIndex = FindTab(path);
-        const bool open = tabIndex >= 0;
-        if (open)
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
-        if (ImGui::Selectable(name.c_str(), open, ImGuiSelectableFlags_AllowDoubleClick))
+        if (ImGui::Selectable(name.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick))
         {
             if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked())
                 OpenPackagePath(path);
         }
-        if (open)
-            ImGui::PopStyleColor();
         if (isMain)
             ImGui::SetItemTooltip("Main package (also kept loaded in background)");
         else

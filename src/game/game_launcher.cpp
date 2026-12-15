@@ -48,7 +48,7 @@ void GameLauncher::Draw()
 void GameLauncher::DrawAddPanel()
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12, 12));
-    ImGui::BeginChild("AddInner", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::BeginChild("AddInner", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
 
     ImGui::TextUnformatted("Add game");
     ImGui::Spacing();
@@ -105,7 +105,7 @@ void GameLauncher::DrawAddPanel()
 void GameLauncher::DrawEntryList()
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12, 12));
-    ImGui::BeginChild("ListInner", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::BeginChild("ListInner", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
 
     ImGui::TextUnformatted("Saved games");
     ImGui::Spacing();
