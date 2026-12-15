@@ -60,6 +60,7 @@ add_library(pkzgui_lib STATIC
     model/orbit_camera.cpp
     model/skin_view.cpp
     package/bulk_export.cpp
+    package/package_catalog.cpp
     package/package_layout.cpp
     package/package_merge.cpp
     package/package_search.cpp
@@ -75,7 +76,8 @@ add_library(pkzgui_lib STATIC
     ui/workspace.cpp
     ui/workspace_commands.cpp
     ui/workspace_scene.cpp
-    ui/workspace_assets.cpp)
+    ui/workspace_assets.cpp
+    ui/workspace_catalog.cpp)
 target_include_directories(pkzgui_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(pkzgui_lib PUBLIC pkzlib imgui nfd miniaudio Threads::Threads)
 target_compile_features(pkzgui_lib PUBLIC cxx_std_17)

@@ -152,6 +152,14 @@ void Workspace::PollBackgroundWork()
             incomingPackage = {};
         }
     }
+    if (!session.error.empty())
+        pendingCatalogPackages.clear();
+    if (!IsBusy() && !pendingCatalogPackages.empty())
+    {
+        auto path = std::move(pendingCatalogPackages.front());
+        pendingCatalogPackages.pop_front();
+        BeginPackageLoad(path, pendingCatalogPackages.empty());
+    }
     player.Poll(session.status, session.error);
     if (auto result = bulkExport.Poll())
     {
@@ -233,6 +241,18 @@ const PackageSession& Workspace::PackageAt(size_t index) const
     return index == focusedPackage ? session : packages.at(index).session;
 }
 
+bool Workspace::HasUnsavedPackages() const
+{
+    return session.dirty || std::any_of(packages.begin(), packages.end(),
+        [](const auto& slot) { return slot.session.dirty; });
+}
+
+bool Workspace::IsPackageOpen(const std::string& path) const
+{
+    return session.path == path || std::any_of(packages.begin(), packages.end(),
+        [&](const auto& slot) { return slot.session.path == path; });
+}
+
 std::optional<size_t> Workspace::FindOpenPackage(const std::string& path) const
 {
     for (size_t i = 0; i < packages.size(); ++i)
@@ -264,6 +284,9 @@ void Workspace::BeginPackageLoad(const std::string& path, bool focus)
 
 void Workspace::AddPackage(PackageSession loaded, bool focus)
 {
+    if (const auto* root = loaded.package->FindRoot(Root))
+        if (const auto* catalogChunk = root->FindChild(Gen_PackagesInfo))
+            loaded.selected = catalogChunk;
     auto title = PackageTitle(loaded);
     if (packages.empty())
     {

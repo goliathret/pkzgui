@@ -169,7 +169,10 @@ void Application::Open(const std::string& path)
     if (gameSession)
         gameSession->OpenPackagePath(path);
     else
+    {
+        soloMode = true;
         workspace->Open(path);
+    }
 }
 
 void Application::OpenGame(const GameEntry& entry)
@@ -208,20 +211,25 @@ void Application::Run()
                 gameSession->UpdateMenus(menu);
             }
         }
-        else if (launcher)
+        else if (!soloMode && launcher)
         {
             launcher->Draw();
             if (auto request = launcher->TakeOpenRequest())
                 OpenGame(*request);
-            for (Command c : {Command::OpenPackage, Command::MergePackage, Command::Save, Command::SaveAs,
+            soloMode = launcher->TakeSoloRequest();
+            menu.SetEnabled(Command::OpenPackage, true);
+            for (Command command : {Command::MergePackage, Command::Save, Command::SaveAs,
                      Command::ExtractAll, Command::FindPackage, Command::ExtractTexture, Command::ReplaceTexture,
                      Command::ExtractTextureBmp, Command::ReplaceTextureBmp, Command::ExtractTextureDds,
                      Command::ReplaceTextureDds, Command::ExtractAudio, Command::PlayAudio, Command::PlayCutscene})
-                menu.SetEnabled(c, false);
+                menu.SetEnabled(command, false);
         }
         else
         {
-            workspace->Draw();
+            bool back = false;
+            workspace->Draw(&back);
+            if (back)
+                soloMode = false;
             workspace->UpdateMenus(menu);
         }
         menu.SetChecked(Command::ToggleTheme, darkMode);
@@ -265,7 +273,11 @@ void Application::Execute(Command command)
         if (gameSession)
             gameSession->Execute(command);
         else
+        {
+            if (command == Command::OpenPackage)
+                soloMode = true;
             workspace->Execute(command);
+        }
         break;
     }
 }

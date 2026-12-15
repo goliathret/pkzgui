@@ -38,5 +38,6 @@ private:
     AppMenu menu;
     std::unique_ptr<GameLauncher> launcher;
     std::unique_ptr<GameSession> gameSession;
+    bool soloMode = false;
     std::unique_ptr<Workspace> workspace;
 };

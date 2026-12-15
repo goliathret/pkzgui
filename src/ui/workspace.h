@@ -5,6 +5,7 @@
 #include "model/model_preview.h"
 #include "package/bulk_export.h"
 #include "package/package_session.h"
+#include "package/package_catalog.h"
 #include "package/package_search.h"
 #include "scene/scene_preview.h"
 #include "texture/texture.h"
@@ -14,6 +15,7 @@
 #include "Resource/RZAnimCue.h"
 #include "ui/widgets.h"
 #include "ui/string_editor.h"
+#include <deque>
 #include <optional>
 #include <string>
 
@@ -28,11 +30,13 @@ public:
 
     void Open(const std::string& path);
     void Execute(Command command);
-    void Draw();
+    void Draw(bool* back = nullptr);
     void DrawEmbedded();
     void UpdateMenus(AppMenu& menu) const;
-    PackageSession& Session() { return session; }
-    const PackageSession& Session() const { return session; }
+    bool ShowPackageCatalog();
+    bool HasUnsavedPackages() const;
+    bool IsReady() const;
+    bool IsPackageOpen(const std::string& path) const;
 
 private:
     struct PaneSizes
@@ -52,7 +56,6 @@ private:
     };
 
     bool IsBusy() const;
-    bool IsReady() const;
 
     struct PackageSlot
     {
@@ -92,6 +95,11 @@ private:
     void OpenDependencyDialog(bool cutscene);
     void CloseSceneDependencies();
 
+    void PrepareFrame();
+    void DrawDialogs();
+    void DrawPackageCatalog(const CMChunk& chunk);
+    void LoadCatalogEntry(uint32_t id, bool dependencies);
+
     void DrawMainColumn(float width, float height);
     void DrawChunkPanel();
     void DrawSortControls();
@@ -115,6 +123,12 @@ private:
     GLFWwindow* window;
     PackageSession session;
     PackageSession incomingPackage;
+    std::deque<std::string> pendingCatalogPackages;
+    SelectionKey catalogKey;
+    std::optional<PackageCatalog> catalog;
+    std::optional<uint32_t> catalogEntry;
+    std::string catalogError;
+    char catalogFilter[128] = {};
     std::vector<PackageSlot> packages;
     size_t focusedPackage = 0;
     std::optional<size_t> requestedPackage;

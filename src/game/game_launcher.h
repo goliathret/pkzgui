@@ -13,6 +13,7 @@ public:
     void Load();
     void Draw();
     std::optional<GameEntry> TakeOpenRequest();
+    bool TakeSoloRequest();
     GameConfig& Config() { return config; }
     const GameConfig& Config() const { return config; }
 
@@ -26,4 +27,5 @@ private:
     int selectedEntry = -1;
     char pathBuffer[1024] = {};
     std::optional<GameEntry> openRequest;
+    bool soloRequest = false;
 };

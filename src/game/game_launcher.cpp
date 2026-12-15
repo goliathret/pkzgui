@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <utility>
 
 GameLauncher::GameLauncher(GLFWwindow* window) : window(window)
 {
@@ -19,6 +20,11 @@ std::optional<GameEntry> GameLauncher::TakeOpenRequest()
     return std::exchange(openRequest, std::nullopt);
 }
 
+bool GameLauncher::TakeSoloRequest()
+{
+    return std::exchange(soloRequest, false);
+}
+
 void GameLauncher::Draw()
 {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -32,6 +38,9 @@ void GameLauncher::Draw()
     const float leftWidth = available * 0.42f;
     const float rightWidth = available - leftWidth - 16.0f;
 
+    ImGui::SetCursorPosX(margin);
+    if (ImGui::Button("Solo pack mode"))
+        soloRequest = true;
     ImGui::SetCursorPosX(margin);
     ImGui::BeginChild("AddGame", ImVec2(leftWidth, 0), ImGuiChildFlags_Borders);
     DrawAddPanel();

@@ -83,7 +83,7 @@ void Workspace::Open(const std::string& path)
     BeginPackageLoad(path, true);
 }
 
-void Workspace::Draw()
+void Workspace::PrepareFrame()
 {
     PollBackgroundWork();
     if (requestedPackage && IsReady())
@@ -95,13 +95,30 @@ void Workspace::Draw()
         OpenAssetLink(*texture.package, *texture.chunk);
     NavigateAssetLink();
     NavigateTextureReference();
+}
 
+void Workspace::Draw(bool* back)
+{
+    PrepareFrame();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::Begin("Workspace", nullptr,
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+
+    if (back)
+    {
+        ImGui::BeginDisabled(IsBusy());
+        if (ImGui::Button("Back to games"))
+            *back = true;
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!IsReady());
+        if (ImGui::Button("Open package..."))
+            Execute(Command::OpenPackage);
+        ImGui::EndDisabled();
+    }
 
     const float statusHeight = ImGui::GetFrameHeight();
     const float bodyHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - statusHeight);
@@ -118,26 +135,12 @@ void Workspace::Draw()
     ImGui::End();
     ImGui::PopStyleVar();
 
-    DrawBusyOverlay();
-    DrawReplaceTextureDialog();
-    DrawExtractAllDialog();
-    DrawSceneDependencies();
-    DrawErrorDialog();
+    DrawDialogs();
 }
 
 void Workspace::DrawEmbedded()
 {
-    PollBackgroundWork();
-    if (requestedPackage && IsReady())
-    {
-        FocusPackage(*requestedPackage);
-        requestedPackage.reset();
-    }
-    if (const auto texture = modelPreview.TakeTextureLink(session); texture && !IsBusy())
-        OpenAssetLink(*texture.package, *texture.chunk);
-    NavigateAssetLink();
-    NavigateTextureReference();
-
+    PrepareFrame();
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::BeginChild("EmbeddedWorkspace", ImVec2(0, 0), ImGuiChildFlags_None);
 
@@ -156,6 +159,11 @@ void Workspace::DrawEmbedded()
     ImGui::EndChild();
     ImGui::PopStyleVar();
 
+    DrawDialogs();
+}
+
+void Workspace::DrawDialogs()
+{
     DrawBusyOverlay();
     DrawReplaceTextureDialog();
     DrawExtractAllDialog();
@@ -326,7 +334,9 @@ void Workspace::DrawResourcePanel()
 {
     BeginPanel("Resource view", ImVec2(0, 0));
     PanelTitle("Resource view");
-    if (texturePreview.IsActive())
+    if (session.selected && session.selected->GetMaskedID() == Gen_PackagesInfo)
+        DrawPackageCatalog(*session.selected);
+    else if (texturePreview.IsActive())
         texturePreview.Draw();
     else if (modelPreview.IsActive())
     {

@@ -1,4 +1,5 @@
 #include "package/package_session.h"
+#include "package/package_catalog.h"
 #include "platform/platform.h"
 #include "Package/PKPackageBuilder.h"
 #include "package/string_table.h"
@@ -152,6 +153,39 @@ namespace
         }
     }
 
+    void PackageCatalogTests()
+    {
+        for (bool wide : {false, true})
+        {
+            auto catalog = CMChunk::Container(Gen_PackagesInfo, 1, wide);
+            const auto add = [&](uint32_t id, const char* name, std::initializer_list<uint16_t> dependencies) {
+                auto entry = CMChunk::Leaf(PackageInfo, wide ? 3 : 1, {}, wide);
+                entry.Append(id);
+                entry.AppendBytes(name, std::char_traits<char>::length(name));
+                entry.data.resize(132);
+                entry.Append<uint32_t>(static_cast<uint32_t>(dependencies.size()));
+                for (uint16_t dependency : dependencies)
+                    entry.Append(dependency);
+                entry.data.resize(wide ? 164 : 152);
+                catalog.AddChild(std::move(entry));
+            };
+            add(10, "Section", {2, 3});
+            add(3, "Audio", {1});
+            add(2, "Common", {1});
+            add(1, "Main", {});
+            const auto decoded = PackageCatalog::Read(catalog);
+            Check(decoded.roots == std::vector<uint32_t>{1} &&
+                  decoded.LoadOrder(10) == std::vector<uint32_t>({1, 2, 3, 10}), "Wrong catalog dependency order");
+            Check(decoded.entries.at(10).dependencies == std::vector<uint32_t>({2, 3}) &&
+                  decoded.entries.at(2).children == std::vector<uint32_t>{10}, "Catalog lost a dependency");
+            add(1, "Duplicate", {});
+            bool rejected = false;
+            try { PackageCatalog::Read(catalog); }
+            catch (const std::runtime_error&) { rejected = true; }
+            Check(rejected, "Catalog accepted duplicate package IDs");
+        }
+    }
+
     void FailureTests(PackageSession& session, const std::filesystem::path& directory)
     {
         const PKPackage* previous = session.package.get();
@@ -196,6 +230,7 @@ int main(int argc, char** argv)
         PackageSession session;
         ByteOrderAndCompressionTests(session, directory);
         Tasm2Xbox360SaveTest(session, directory);
+        PackageCatalogTests();
         FailureTests(session, directory);
         BackgroundLoadTests(session, directory);
         MergeTests(directory);
