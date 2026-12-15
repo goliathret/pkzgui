@@ -125,6 +125,44 @@ void Workspace::Draw()
     DrawErrorDialog();
 }
 
+void Workspace::DrawEmbedded()
+{
+    PollBackgroundWork();
+    if (const auto* texture = modelPreview.TakeTextureLink(session); texture && !IsBusy())
+    {
+        session.selected = texture;
+        searchText[0] = 0;
+        tree.reveal = true;
+    }
+    NavigateTextureReference();
+    if (deferred != Command::None)
+        Execute(std::exchange(deferred, Command::None));
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::BeginChild("EmbeddedWorkspace", ImVec2(0, 0), ImGuiChildFlags_None);
+
+    const float statusHeight = ImGui::GetFrameHeight();
+    const float bodyHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - statusHeight);
+    const float width = ImGui::GetContentRegionAvail().x;
+    panes.inspectorWidth = std::clamp(panes.inspectorWidth, 180.0f, std::max(180.0f, width * 0.45f));
+
+    DrawMainColumn(std::max(1.0f, width - panes.inspectorWidth - kGap), bodyHeight);
+    ImGui::SameLine(0, 0);
+    Splitter("Fields splitter", ImVec2(kGap, bodyHeight), SplitAxis::Horizontal, panes.inspectorWidth, -1.0f);
+    ImGui::SameLine(0, 0);
+    DrawInspectorColumn(bodyHeight);
+    DrawStatusBar(statusHeight);
+
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+
+    DrawBusyOverlay();
+    DrawReplaceTextureDialog();
+    DrawExtractAllDialog();
+    DrawDiscardChangesDialog();
+    DrawErrorDialog();
+}
+
 void Workspace::DrawMainColumn(float width, float height)
 {
     panes.chunksWidth = std::clamp(panes.chunksWidth, 100.0f, std::max(100.0f, width - 120.0f));

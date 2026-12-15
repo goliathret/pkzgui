@@ -29,7 +29,10 @@ public:
     void Open(const std::string& path);
     void Execute(Command command);
     void Draw();
+    void DrawEmbedded();
     void UpdateMenus(AppMenu& menu) const;
+    PackageSession& Session() { return session; }
+    const PackageSession& Session() const { return session; }
 
 private:
     struct PaneSizes

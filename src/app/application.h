@@ -1,5 +1,8 @@
 #pragma once
 #include "app/app_menu.h"
+#include "game/game_config.h"
+#include "game/game_launcher.h"
+#include "game/game_session.h"
 #include <memory>
 #include <string>
 
@@ -24,6 +27,7 @@ private:
     Command PollShortcuts() const;
     void Execute(Command command);
     void RenderFrame();
+    void OpenGame(const GameEntry& entry);
 
     GLFWwindow* window = nullptr;
     bool glfwReady = false;
@@ -32,5 +36,7 @@ private:
     bool imguiRendererReady = false;
     bool darkMode = false;
     AppMenu menu;
+    std::unique_ptr<GameLauncher> launcher;
+    std::unique_ptr<GameSession> gameSession;
     std::unique_ptr<Workspace> workspace;
 };

@@ -46,6 +46,9 @@ add_library(pkzgui_lib STATIC
     app/app_menu.cpp
     app/application.cpp
     audio/audio.cpp
+    game/game_config.cpp
+    game/game_launcher.cpp
+    game/game_session.cpp
     hud/hud_preview.cpp
     model/environment_export.cpp
     model/gltf_export.cpp

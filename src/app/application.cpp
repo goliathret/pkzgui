@@ -1,4 +1,6 @@
 #include "app/application.h"
+#include "game/game_launcher.h"
+#include "game/game_session.h"
 #include "render/gl.h"
 #include "ui/workspace.h"
 #include "pkzgui_font.h"
@@ -90,6 +92,8 @@ Application::Application() = default;
 
 Application::~Application()
 {
+    gameSession.reset();
+    launcher.reset();
     workspace.reset();
     menu.Shutdown();
 
@@ -121,6 +125,8 @@ bool Application::Initialize()
     glfwReady = glfwInit() == GLFW_TRUE;
     if (!glfwReady || !CreateMainWindow() || !InitializeImGui() || !menu.Init(window))
         return false;
+    launcher = std::make_unique<GameLauncher>(window);
+    launcher->Load();
     workspace = std::make_unique<Workspace>(window);
     return true;
 }
@@ -160,7 +166,15 @@ bool Application::InitializeImGui()
 
 void Application::Open(const std::string& path)
 {
-    workspace->Open(path);
+    if (gameSession)
+        gameSession->OpenPackagePath(path);
+    else
+        workspace->Open(path);
+}
+
+void Application::OpenGame(const GameEntry& entry)
+{
+    gameSession = std::make_unique<GameSession>(window, entry);
 }
 
 void Application::Run()
@@ -181,8 +195,36 @@ void Application::Run()
         if (const Command shortcut = PollShortcuts(); shortcut != Command::None)
             command = shortcut;
         Execute(command);
-        workspace->Draw();
-        workspace->UpdateMenus(menu);
+
+        if (gameSession)
+        {
+            if (gameSession->WantsClose())
+            {
+                gameSession.reset();
+            }
+            else
+            {
+                gameSession->Draw();
+                gameSession->UpdateMenus(menu);
+            }
+        }
+        else if (launcher)
+        {
+            launcher->Draw();
+            if (auto request = launcher->TakeOpenRequest())
+                OpenGame(*request);
+            menu.SetEnabled(Command::OpenPackage, false);
+            menu.SetEnabled(Command::MergePackage, false);
+            menu.SetEnabled(Command::Save, false);
+            menu.SetEnabled(Command::SaveAs, false);
+            menu.SetEnabled(Command::ExtractAll, false);
+            menu.SetEnabled(Command::FindPackage, false);
+        }
+        else
+        {
+            workspace->Draw();
+            workspace->UpdateMenus(menu);
+        }
         menu.SetChecked(Command::ToggleTheme, darkMode);
 
         RenderFrame();
@@ -221,7 +263,10 @@ void Application::Execute(Command command)
         glfwSetWindowShouldClose(window, GLFW_TRUE);
         break;
     default:
-        workspace->Execute(command);
+        if (gameSession)
+            gameSession->Execute(command);
+        else
+            workspace->Execute(command);
         break;
     }
 }
