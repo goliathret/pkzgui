@@ -219,7 +219,8 @@ void Application::Run()
             soloMode = launcher->TakeSoloRequest();
             menu.SetEnabled(Command::OpenPackage, true);
             for (Command command : {Command::MergePackage, Command::Save, Command::SaveAs,
-                     Command::ExtractAll, Command::FindPackage, Command::ExtractTexture, Command::ReplaceTexture,
+                     Command::SaveDecompressed, Command::ExtractAll, Command::FindPackage,
+                     Command::ExtractTexture, Command::ReplaceTexture,
                      Command::ExtractTextureBmp, Command::ReplaceTextureBmp, Command::ExtractTextureDds,
                      Command::ReplaceTextureDds, Command::ExtractAudio, Command::PlayAudio, Command::PlayCutscene})
                 menu.SetEnabled(command, false);

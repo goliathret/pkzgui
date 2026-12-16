@@ -36,6 +36,7 @@ namespace
         {"Merge package...", nullptr, Command::MergePackage},
         {"Save", "Ctrl+S", Command::Save},
         {"Save As...", nullptr, Command::SaveAs},
+        {"Save Decompressed...", nullptr, Command::SaveDecompressed},
         kSeparator,
         {"Extract all...", nullptr, Command::ExtractAll},
         kSeparator,

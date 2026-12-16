@@ -11,6 +11,7 @@ enum class Command
     MergePackage,
     Save,
     SaveAs,
+    SaveDecompressed,
     ExtractAll,
     FindPackage,
     ExtractTexture,

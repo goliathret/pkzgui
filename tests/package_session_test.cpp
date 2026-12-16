@@ -75,6 +75,17 @@ namespace
         Check(decoder.mCompHeader.bigEndian && decoder.mCompHeader.wideOffsets && decoder.mCompHeader.lookupFirst,
               "Save should retain the Xbox 360 wide lookup-first container");
         Check(BUDecompress::Decompress(bytes) == expected, "The Xbox 360 package payload changed");
+
+        const auto raw = directory / "tasm2-xbox360.pak";
+        const auto* selection = session.selected;
+        Check(session.Save(raw.u8string(), PackageSession::SaveFormat::Decompressed),
+              "TASM2 Xbox 360 fixture should save decompressed");
+        Check(!session.package->wasCompressed && session.path == raw.u8string() && session.selected == selection,
+              "Decompressed save should update the session and retain the selection");
+        Check(ReadFile(raw) == expected && ReadFile(output) == bytes, "Decompressed save changed the payload or source");
+        Check(session.Save(raw.u8string()) && ReadFile(raw) == expected, "Subsequent save should stay decompressed");
+        Check(session.Load(raw.u8string()) && !session.package->wasCompressed &&
+              session.package->rootChunks.front().HasWideLength(), "The decompressed package should reopen");
     }
 
     void MergeTests(const std::filesystem::path& directory)

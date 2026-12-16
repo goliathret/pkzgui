@@ -23,7 +23,8 @@ struct PackageSession
     void PollLoad();
     bool IsLoading() const { return pending.valid(); }
     bool Merge(const std::string& sourcePath);
-    bool Save(const std::string& destination);
+    enum class SaveFormat { Preserve, Decompressed };
+    bool Save(const std::string& destination, SaveFormat format = SaveFormat::Preserve);
 
     std::optional<CMChunkResourceHeader> SelectedResource() const;
     void MarkEdited(std::string message, const CMChunkResourceHeader& resource);

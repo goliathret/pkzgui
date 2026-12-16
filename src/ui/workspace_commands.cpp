@@ -5,6 +5,7 @@
 #include "Formats/TASM2/PC.h"
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <utility>
 
 namespace
@@ -68,10 +69,9 @@ void Workspace::Execute(Command command)
             break;
         }
         case Command::Save:
-            SavePackage(false);
-            break;
         case Command::SaveAs:
-            SavePackage(true);
+        case Command::SaveDecompressed:
+            SavePackage(command);
             break;
         case Command::FindPackage:
             focusSearch = true;
@@ -127,6 +127,7 @@ void Workspace::UpdateMenus(AppMenu& menu) const
     menu.SetEnabled(Command::MergePackage, ready && hasPackage);
     menu.SetEnabled(Command::Save, ready && hasPackage);
     menu.SetEnabled(Command::SaveAs, ready && hasPackage);
+    menu.SetEnabled(Command::SaveDecompressed, ready && hasPackage);
     menu.SetEnabled(Command::ExtractAll, ready && hasPackage);
     menu.SetEnabled(Command::FindPackage, ready && hasPackage);
     for (Command command : {Command::ExtractTexture, Command::ReplaceTexture, Command::ExtractTextureBmp,
@@ -345,17 +346,25 @@ void Workspace::OpenPackage(bool focus)
     BeginPackageLoad(PickPackage(window), focus);
 }
 
-void Workspace::SavePackage(bool chooseDestination)
+void Workspace::SavePackage(Command command)
 {
     if (!session.package)
         return;
     std::string destination = session.path;
-    if (chooseDestination || destination.empty())
+    const bool decompress = command == Command::SaveDecompressed;
+    if (decompress)
+    {
+        auto name = std::filesystem::u8path(session.path).filename();
+        destination = PickSaveFile(window, "Decompressed package", "pak", name.replace_extension(".pak").u8string());
+    }
+    else if (command == Command::SaveAs || destination.empty())
         destination = PickPackageDestination(window, FileName(session.path));
-    if (const auto existing = FindOpenPackage(destination); !destination.empty() && existing && *existing != focusedPackage)
+    if (destination.empty())
+        return;
+    if (const auto existing = FindOpenPackage(destination); existing && *existing != focusedPackage)
         session.error = "The destination is already open in another package tab.";
-    else if (!destination.empty())
-        session.Save(destination);
+    else
+        session.Save(destination, decompress ? PackageSession::SaveFormat::Decompressed : PackageSession::SaveFormat::Preserve);
 }
 
 void Workspace::BeginExtractAll()

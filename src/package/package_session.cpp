@@ -132,7 +132,7 @@ void PackageSession::PollLoad()
     }
 }
 
-bool PackageSession::Save(const std::string& destination)
+bool PackageSession::Save(const std::string& destination, SaveFormat format)
 {
     if (!package || IsLoading())
         return false;
@@ -142,7 +142,14 @@ bool PackageSession::Save(const std::string& destination)
         auto bytes = package->Serialize();
         const auto output = std::filesystem::u8path(destination);
         std::string result;
-        if (package->wasCompressed)
+        if (format == SaveFormat::Decompressed)
+        {
+            WriteFile(output, bytes);
+            package->wasCompressed = false;
+            package->compressHeader = {};
+            result = "Saved (decompressed package)";
+        }
+        else if (package->wasCompressed)
         {
             WriteFile(output, BUCompress::Compress(bytes, package->ContainerOptions()));
             result = "Saved (recompressed full file)";
