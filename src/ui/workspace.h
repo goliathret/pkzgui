@@ -77,6 +77,7 @@ private:
     std::optional<size_t> FindOpenPackage(const std::string& path) const;
     std::vector<const PKPackage*> DependencyPackages() const;
     void SavePackage(Command command);
+    void ExportChunk(const CMChunk& chunk);
     void BeginExtractAll();
     void ExtractSelectedTexture(ImageFormat format);
     void BeginTextureReplacement(ImageFormat format);

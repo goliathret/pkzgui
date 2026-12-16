@@ -1,4 +1,5 @@
 #include "package/package_session.h"
+#include "package/package_layout.h"
 #include "package/package_catalog.h"
 #include "platform/platform.h"
 #include "Package/PKPackageBuilder.h"
@@ -86,6 +87,70 @@ namespace
         Check(session.Save(raw.u8string()) && ReadFile(raw) == expected, "Subsequent save should stay decompressed");
         Check(session.Load(raw.u8string()) && !session.package->wasCompressed &&
               session.package->rootChunks.front().HasWideLength(), "The decompressed package should reopen");
+    }
+
+    void TasmXbox360SplitMipTest()
+    {
+        const std::vector<uint8_t> pixels(32 * 32 * 4, 177);
+        const auto source = RZTexture::FromRGBA8("split-mip", pixels.data(), 32, 32);
+        const size_t split = source.gpuData.size() / 2;
+
+        auto root = CMChunk::Container(Root, 1);
+        auto library = CMChunk::Container(Gen_TextureLibrary, 2);
+        auto resource = CMChunk::Container(GenSub_Resource, 1);
+        const auto header = [&](uint64_t offset) {
+            return CMChunkResourceHeader::Build(source.nameCRC, kCMResourceType_Texture,
+                                                source.languageMask, 0, offset, 0, source.name);
+        };
+        resource.AddChild(header(0));
+        auto metadata = CMChunk::Container(Texture, 7);
+        auto highOffset = CMChunk::Leaf(Texture_Header, 1, {});
+        highOffset.Append<uint32_t>(0);
+        metadata.AddChild(std::move(highOffset));
+        resource.AddChild(std::move(metadata));
+        library.AddChild(std::move(resource));
+        root.AddChild(std::move(library));
+
+        auto high = CMChunk::Container(Gen_TextureHiMips, 1);
+        high.AddChild(header(0));
+        high.AddChild(CMChunk::Leaf(Texture_HiMips, 1, {source.gpuData.begin(), source.gpuData.begin() + split}));
+        auto post = CMChunk::Container(Gen_PostLoadData, 1);
+        post.AddChild(header(0));
+        auto data = CMChunk::Leaf(Texture_Data, 9, {});
+        data.Append<uint32_t>(uint32_t(split));
+        data.data.resize(16);
+        CMChunk descriptor;
+        source.desc.Write(descriptor);
+        data.data.insert(data.data.end(), descriptor.data.begin(), descriptor.data.end() - 12);
+        data.data.insert(data.data.end(), source.gpuData.begin() + split, source.gpuData.end());
+        post.AddChild(std::move(data));
+
+        const auto postOffset = root.SerializedSize();
+        const auto highMipOffset = postOffset + post.SerializedSize();
+        auto& entry = root.children.front().children.front();
+        entry.children.front() = header(postOffset);
+        high.children.front() = header(postOffset);
+        post.children.front() = header(postOffset);
+        auto& offset = entry.children.back().children.front();
+        offset.data.clear();
+        offset.Append<uint32_t>(uint32_t(highMipOffset));
+
+        PKPackage fixture;
+        fixture.rootChunks = {std::move(root), std::move(post), std::move(high)};
+        PKPackage package;
+        package.ReadFromMemoryAutoEndian(fixture.Serialize());
+        auto texture = RZTexture::Load(package, RZTexture::Headers(package).front());
+        Check(texture.DecodeLevel0() == pixels, "TASM Xbox 360 split mips decoded incorrectly");
+
+        const std::vector<uint8_t> replacement(pixels.size(), 93);
+        texture.Reencode(replacement.data(), 32, 32);
+        texture.Store(package);
+        package.rootChunks.front().AddChild(CMChunk::Leaf(Gen_LevelHeader, 3, std::vector<uint8_t>(16)));
+        RelayoutPackage(package);
+        PKPackage reopened;
+        reopened.ReadFromMemoryAutoEndian(package.Serialize());
+        Check(RZTexture::Load(reopened, RZTexture::Headers(reopened).front()).DecodeLevel0() == replacement,
+              "TASM Xbox 360 replacement or relocated high mip offset was lost");
     }
 
     void MergeTests(const std::filesystem::path& directory)
@@ -241,6 +306,7 @@ int main(int argc, char** argv)
         PackageSession session;
         ByteOrderAndCompressionTests(session, directory);
         Tasm2Xbox360SaveTest(session, directory);
+        TasmXbox360SplitMipTest();
         PackageCatalogTests();
         FailureTests(session, directory);
         BackgroundLoadTests(session, directory);

@@ -70,7 +70,10 @@ void RelayoutPackage(PKPackage& package, uint64_t start)
             if (const auto* high = RZTexture::HighMipsContainer(package, chunk))
             {
                 auto* texture = const_cast<CMChunk*>(RZTexture::HighMipsOffsetChunk(chunk));
-                patches.push_back({texture->data.data(), sizeof(uint64_t), posts.at(high->offset), false});
+                const uint64_t offset = posts.at(high->offset);
+                if (!texture->HasWideLength() && offset > UINT32_MAX)
+                    throw std::runtime_error("Edited package exceeds a 32-bit high mip offset.");
+                patches.push_back({texture->data.data(), texture->data.size(), offset, false});
             }
         if (chunk.GetMaskedID() != GenSub_ResourceHeader)
             continue;

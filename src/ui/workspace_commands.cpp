@@ -2,10 +2,12 @@
 #include "platform/platform.h"
 #include "Formats/EOT/Xbox360.h"
 #include "Formats/TASM/PC.h"
+#include "Formats/TASM/Xbox360.h"
 #include "Formats/TASM2/PC.h"
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <utility>
 
 namespace
@@ -33,6 +35,8 @@ namespace
                 return "The Amazing Spider-Man 2 (PC)";
             if (package.isLittleEndian && material->version == PKZFormat::TASM::PC::kMaterialLayout.chunkVersion)
                 return "The Amazing Spider-Man (PC)";
+            if (!package.isLittleEndian && material->version == PKZFormat::TASM::Xbox360::kMaterialLayout.chunkVersion)
+                return "The Amazing Spider-Man (Xbox 360)";
             if (!package.isLittleEndian && material->version == PKZFormat::EOT::Xbox360::kMaterialVersion)
                 return "Spider-Man: Edge of Time (Xbox 360)";
         }
@@ -365,6 +369,36 @@ void Workspace::SavePackage(Command command)
         session.error = "The destination is already open in another package tab.";
     else
         session.Save(destination, decompress ? PackageSession::SaveFormat::Decompressed : PackageSession::SaveFormat::Preserve);
+}
+
+void Workspace::ExportChunk(const CMChunk& chunk)
+{
+    try
+    {
+        const char* extension = chunk.GetHasChildren() ? "chunk" : "bin";
+        const auto name = resource ? resource->GetName() : ToString(chunk.GetIDToEnum());
+        const auto path = PickSaveFile(window, "Chunk data", extension, SanitizeFileName(name) + "." + extension);
+        if (path.empty())
+            return;
+        const auto output = std::filesystem::u8path(path);
+        if (chunk.GetHasChildren())
+        {
+            std::ofstream file(output, std::ios::binary);
+            if (!file)
+                throw std::runtime_error("Cannot open file for writing: " + path);
+            chunk.Write(file, chunk.isLittleEndian);
+            file.close();
+            if (!file)
+                throw std::runtime_error("Failed writing file: " + path);
+        }
+        else
+            WriteFile(output, chunk.data);
+        session.status = "Exported " + path;
+    }
+    catch (const std::exception& ex)
+    {
+        session.error = ex.what();
+    }
 }
 
 void Workspace::BeginExtractAll()

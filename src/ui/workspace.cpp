@@ -43,6 +43,34 @@ namespace
         FieldRow("Children", std::to_string(chunk.children.size()));
     }
 
+    void DrawChunkBytes(const CMChunk& chunk)
+    {
+        constexpr size_t bytesPerRow = 16;
+        constexpr char hex[] = "0123456789ABCDEF";
+        const auto& bytes = chunk.data;
+        ImGuiListClipper rows;
+        rows.Begin(int((bytes.size() + bytesPerRow - 1) / bytesPerRow));
+        while (rows.Step())
+            for (int row = rows.DisplayStart; row < rows.DisplayEnd; ++row)
+            {
+                const size_t offset = size_t(row) * bytesPerRow;
+                const std::string address = HexString(offset);
+                std::string line = address + "  ";
+                std::string text;
+                for (size_t i = 0; i < bytesPerRow && offset + i < bytes.size(); ++i)
+                {
+                    const auto byte = bytes[offset + i];
+                    line += hex[byte >> 4];
+                    line += hex[byte & 15];
+                    line += ' ';
+                    text += byte >= 32 && byte < 127 ? char(byte) : '.';
+                }
+                line.resize(address.size() + 2 + bytesPerRow * 3, ' ');
+                line += "  " + text;
+                ImGui::TextUnformatted(line.c_str());
+            }
+    }
+
     void DrawResourceFields(const CMChunkResourceHeader& header)
     {
         FieldRow("name", header.GetName());
@@ -363,8 +391,18 @@ void Workspace::DrawResourcePanel()
         DrawAnimCue();
     else if (audio)
         Execute(DrawAudioPreview(*audio, player));
-    else if (!assetReferences.empty())
-        ImGui::TextDisabled("Follow this asset’s references in the Fields panel.");
+    else if (session.selected)
+    {
+        const auto& chunk = *session.selected;
+        if (resource)
+            SelectableText("##Resource name", resource->GetName());
+        if (!chunk.data.empty())
+            DrawChunkBytes(chunk);
+        else if (chunk.GetHasChildren())
+            ImGui::TextDisabled("Select a child chunk to inspect its contents.");
+        if (!assetReferences.empty())
+            ImGui::TextDisabled("Follow this asset’s references in the Fields panel.");
+    }
     else
         ImGui::TextDisabled("Select a resource to preview it.");
     ImGui::EndChild();
@@ -510,7 +548,29 @@ void Workspace::DrawFields()
     if (resource)
         section("Resource header", true, [&] { DrawResourceFields(*resource); });
     DrawAssetReferences();
-    section("Chunk", !resource, [&] { DrawChunkFields(*session.selected); });
+    if (InspectorSection("Chunk", !resource))
+    {
+        const auto& chunk = *session.selected;
+        ImGui::BeginDisabled(!IsReady());
+        if (ImGui::SmallButton("Export chunk..."))
+            ExportChunk(chunk);
+        if (resource && chunk.GetMaskedID() == GenSub_Resource)
+        {
+            const auto* payload = session.package->FindRootAtOffset(resource->GetDataOffset());
+            if (payload && payload->GetMaskedID() == Gen_PostLoadData)
+            {
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Go to payload"))
+                    OpenAssetLink(*session.package, *payload);
+            }
+        }
+        ImGui::EndDisabled();
+        if (BeginFieldTable("Chunk fields"))
+        {
+            DrawChunkFields(chunk);
+            EndFieldTable();
+        }
+    }
 }
 
 void Workspace::DrawPropertiesPanel()
