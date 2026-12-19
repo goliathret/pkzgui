@@ -161,6 +161,7 @@ void ModelPreview::SelectLayer(size_t material, int layer)
 
 void ModelPreview::DrawLayers(PackageSession& session, GLFWwindow* window)
 {
+    editSession = &session;
     if (!error.empty() || isHierarchy || materials.empty())
     {
         ImGui::TextDisabled("%s", isHierarchy ? "A hierarchy has no materials or textures."
@@ -383,6 +384,7 @@ void ModelPreview::DrawLayerToolbar(GLFWwindow* window)
 
 void ModelPreview::DrawProperties(PackageSession& session, GLFWwindow* window)
 {
+    editSession = &session;
     if (!error.empty())
     {
         ImGui::TextDisabled("Preview unavailable. See Debug log.");

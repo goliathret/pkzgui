@@ -41,6 +41,8 @@ add_library(pkzgui_lib STATIC
     animation/animation_placement.cpp
     animation/rig_mapping.cpp
     animation/model_animation.cpp
+    animation/glb_animation.cpp
+    animation/hanim_encode.cpp
     scene/scene_preview.cpp
     scene/effect_preview.cpp
     app/app_menu.cpp

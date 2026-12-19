@@ -410,6 +410,7 @@ ModelPreview::~ModelPreview()
 void ModelPreview::Update(const PackageSession& session, bool viewingTexture,
                           const std::vector<const PKPackage*>& packages)
 {
+    editSession = const_cast<PackageSession*>(&session);
     const SelectionKey key = SelectionKey::Of(session);
     if (viewingTexture && active && key.package == shown.package)
     {

@@ -2,6 +2,7 @@
 #include "model/model_renderer.h"
 #include "model/skin_view.h"
 #include "animation/animation_placement.h"
+#include "animation/glb_animation.h"
 #include "Resource/RZGeometrySkin.h"
 #include "package/package_session.h"
 #include "texture/texture_layers.h"
@@ -82,12 +83,14 @@ public:
     size_t AnimationCount() const { return animationChoices.size(); }
     const std::string& AnimationName(size_t index) const { return animationChoices.at(index).clip.name; }
     void SelectAnimation(size_t index);
+    void ReplaceAnimationFromGlb(PackageSession& session, const std::string& path);
     void SetAnimationTime(float time);
     void SetAnimationPlaying(bool play);
     void ResetAnimation();
     void AdvanceAnimation(float seconds);
     float AnimationTime() const { return animationTime; }
     bool AnimationPlaying() const { return animationPlaying; }
+    float AnimationDuration() const;
     void SetSkinShading(SkinShading shading);
     void SelectBone(int bone);
     void SetShowSkeleton(bool show);
@@ -172,6 +175,7 @@ private:
     size_t SkinBoneCount() const;
 
     SelectionKey shown;
+    PackageSession* editSession = nullptr;
     bool browsingTexture = false;
     ResourceLocations textureTargets;
     ResourceLocation textureLink;
@@ -215,6 +219,7 @@ private:
     std::optional<RZGeometry> bindGeometry;
     std::vector<AnimationChoice> animationChoices;
     std::optional<RZHAnim> animationClip;
+    std::optional<GlbImportedAnimation> replacedGlbAnimation;
     float animationTime = 0;
     int selectedAnimation = -1;
     bool animationPlaying = false, animationLoop = true;
