@@ -81,6 +81,56 @@ namespace
         return fixture;
     }
 
+    PKPackage BuildSplitMipFixture()
+    {
+        std::vector<uint8_t> pixels(64 * 64 * 4, 255);
+        for (size_t i = 0; i < pixels.size(); i += 4)
+            pixels[i] = uint8_t(i / 4 % 64 * 4);
+        const auto texture = RZTexture::FromRGBA8("split texture", pixels.data(), 64, 64);
+        const size_t highSize = texture.gpuData.size() / 2;
+        const std::vector<uint8_t> high(texture.gpuData.begin(), texture.gpuData.begin() + highSize);
+
+        auto descriptor = CMChunk::Leaf(Texture_Data, 9, {});
+        texture.desc.Write(descriptor);
+        descriptor.data.resize(descriptor.data.size() - 12);
+        auto data = CMChunk::Leaf(Texture_Data, 9, {});
+        data.Append<uint32_t>(uint32_t(highSize));
+        for (int i = 0; i < 3; ++i)
+            data.Append<uint32_t>(0);
+        data.AppendBytes(descriptor.data.data(), descriptor.data.size());
+        data.AppendBytes(texture.gpuData.data() + highSize, texture.gpuData.size() - highSize);
+        const uint32_t crc = RZTexture::PostLoadCRC(data.data, true) + RZTexture::PostLoadCRC(high, true);
+
+        auto build = [&](uint32_t postOffset, uint32_t highOffset) {
+            const auto header = CMChunkResourceHeader::Build(texture.nameCRC, 4, 31, 0, postOffset, crc, texture.name);
+            auto offset = CMChunk::Leaf(Texture_Header, 1, {});
+            offset.Append<uint32_t>(highOffset);
+            auto metadata = CMChunk::Container(Texture, 7);
+            metadata.AddChild(std::move(offset));
+            auto resource = CMChunk::Container(GenSub_Resource, 2);
+            resource.AddChild(header);
+            resource.AddChild(std::move(metadata));
+            auto library = CMChunk::Container(Gen_TextureLibrary, 2);
+            library.AddChild(std::move(resource));
+            auto post = CMChunk::Container(Gen_PostLoadData, 1);
+            post.AddChild(header);
+            post.AddChild(data);
+            auto highMips = CMChunk::Container(Gen_TextureHiMips, 1);
+            highMips.AddChild(header);
+            highMips.AddChild(CMChunk::Leaf(Texture_HiMips, 1, high));
+            auto root = CMChunk::Container(Root, 1);
+            root.AddChild(std::move(library));
+            root.AddChild(std::move(post));
+            root.AddChild(std::move(highMips));
+            return root;
+        };
+        const auto sized = build(0, 0);
+        const auto postOffset = uint32_t(sized.HeaderSize() + sized.children[0].SerializedSize());
+        PKPackage fixture;
+        fixture.rootChunks.push_back(build(postOffset, postOffset + uint32_t(sized.children[1].SerializedSize())));
+        return fixture;
+    }
+
     const CMChunk* TextureChunk(const PackageSession& session)
     {
         return session.package->rootChunks[0].children[0].children[0].FindChild(Texture);
@@ -257,6 +307,37 @@ namespace
               "Relocation changed the second texture or left a stale post-load header");
     }
 
+    void SplitMipRoundTrip(const std::filesystem::path& dir)
+    {
+        const auto path = dir / "split.pak";
+        const auto bytes = BuildSplitMipFixture().Serialize();
+        WriteFile(path, bytes);
+        PackageSession session;
+        Check(session.Load(path.u8string()), "Split mip fixture did not load");
+        session.selected = TextureChunk(session);
+        const auto original = SelectedTexture(session);
+        const auto pixels = original.DecodeLevel0();
+        Check(original.desc.UsesSplitMipLayout() && original.desc.width == 64 && original.desc.height == 64,
+            "Split mip descriptor differs");
+        for (size_t i = 0; i < pixels.size(); i += 4)
+            Check(pixels[i] == uint8_t(i / 4 % 64 * 4) && pixels[i + 1] == 255, "Split mip pixels differ");
+
+        const auto header = SelectedTextureHeader(session);
+        ExtractTexture(*session.package, header, (dir / "split.png").u8string());
+        Check(BUPng::Decode(ReadFile(dir / "split.png")).rgba == pixels, "Split mip export differs");
+
+        original.Store(*session.package);
+        Check(session.package->Serialize() == bytes, "Storing an unchanged split mip texture modified the package");
+
+        BUPng::Image black{64, 64, std::vector<uint8_t>(64 * 64 * 4, 0)};
+        ReplaceTexture(session, header, black, 64, 64);
+        Check(session.Save(path.u8string()), "Split mip replacement could not be saved");
+        PackageSession reloaded;
+        Check(reloaded.Load(path.u8string()), "Split mip replacement could not be reloaded");
+        reloaded.selected = TextureChunk(reloaded);
+        Check(SelectedTexture(reloaded).DecodeLevel0() == black.rgba, "Saved split mip pixels differ");
+    }
+
     void RecoveredContainerSave(const std::filesystem::path& directory)
     {
         auto fixture = BuildPCFixture(5);
@@ -301,6 +382,7 @@ int main(int argc, char** argv)
             CheckPostLoadRelocation(BuildPCFixture(5), dir, nested);
             CheckPostLoadRelocation(BuildPCFixture(10), dir, nested);
         }
+        SplitMipRoundTrip(dir);
         RecoveredContainerSave(dir);
         std::cout << "Texture export, replacement, CRC and save tests passed\n";
         return 0;
