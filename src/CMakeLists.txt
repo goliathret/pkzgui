@@ -54,6 +54,8 @@ add_library(pkzgui_lib STATIC
     hud/hud_preview.cpp
     model/environment_export.cpp
     model/gltf_export.cpp
+    mod/mod_file.cpp
+    mod/wasm_summary.cpp
     model/model_controls.cpp
     model/model_inspector.cpp
     model/model_layers.cpp
