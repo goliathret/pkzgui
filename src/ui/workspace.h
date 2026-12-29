@@ -2,6 +2,7 @@
 #include "app/app_menu.h"
 #include "audio/audio.h"
 #include "hud/hud_preview.h"
+#include "model/model_picture.h"
 #include "model/model_preview.h"
 #include "package/bulk_export.h"
 #include "package/package_session.h"
@@ -82,6 +83,8 @@ private:
     void ExtractSelectedTexture(ImageFormat format);
     void BeginTextureReplacement(ImageFormat format);
     void ApplyTextureReplacement();
+    void ChooseModelPicture();
+    void ApplyModelPicture();
     void ExtractSelectedAudio();
     void PlaySelectedAudio();
     void PlayCutscene();
@@ -118,6 +121,7 @@ private:
 
     void DrawBusyOverlay();
     void DrawReplaceTextureDialog();
+    void DrawModelPictureDialog();
     void DrawExtractAllDialog();
     void DrawErrorDialog();
 
@@ -181,6 +185,7 @@ private:
     std::optional<BulkExportCounts> extractCounts;
 
     std::optional<PendingReplacement> replacement;
+    std::optional<ModelPictureRequest> modelPicture;
     std::string loggedStatus;
     std::string loggedError;
     bool loggedLoading = false;

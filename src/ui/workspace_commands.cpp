@@ -51,7 +51,7 @@ bool Workspace::IsBusy() const
 
 bool Workspace::IsReady() const
 {
-    return !IsBusy() && !replacement && !extractCounts && !sceneDependencyDialog && !referenceDependencyDialog && session.error.empty();
+    return !IsBusy() && !replacement && !modelPicture && !extractCounts && !sceneDependencyDialog && !referenceDependencyDialog && session.error.empty();
 }
 
 void Workspace::Execute(Command command)
@@ -101,6 +101,9 @@ void Workspace::Execute(Command command)
         case Command::ReplaceTextureDds:
             BeginTextureReplacement(ImageFormat::Dds);
             break;
+        case Command::PutPictureOnModel:
+            modelPicture = BeginModelPicture(session);
+            break;
         case Command::ExtractAudio:
             ExtractSelectedAudio();
             break;
@@ -139,6 +142,9 @@ void Workspace::UpdateMenus(AppMenu& menu) const
         menu.SetEnabled(command, textureSelected);
     menu.SetEnabled(Command::ExtractTextureDds, textureSelected);
     menu.SetEnabled(Command::ReplaceTextureDds, textureSelected);
+    menu.SetEnabled(Command::PutPictureOnModel,
+        ready && hasPackage && !session.package->isLittleEndian && modelPreview.IsActive() && resource &&
+            resource->GetResourceType() == kCMResourceType_Geometry);
     menu.SetEnabled(Command::ExtractAudio, audioSelected);
     menu.SetEnabled(Command::PlayAudio, audioSelected);
 }
@@ -451,6 +457,19 @@ void Workspace::ApplyTextureReplacement()
     {
         ReplaceTexture(session, SelectedTextureHeader(session), replacement->path,
             static_cast<uint32_t>(replacement->width), static_cast<uint32_t>(replacement->height));
+        LogStatusNow();
+    }
+    catch (const std::exception& ex)
+    {
+        session.error = ex.what();
+    }
+}
+
+void Workspace::ApplyModelPicture()
+{
+    try
+    {
+        PutPictureOnModel(session, *modelPicture);
         LogStatusNow();
     }
     catch (const std::exception& ex)

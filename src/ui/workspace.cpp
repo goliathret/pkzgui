@@ -12,6 +12,7 @@ namespace
     const ImVec2 kPanelPadding(8, 8);
     const ImVec2 kInspectorPadding(10, 8);
     constexpr const char* kReplaceTexturePopup = "Replace texture";
+    constexpr const char* kModelPicturePopup = "Put picture on model";
     constexpr const char* kExtractAllPopup = "Extract all";
     constexpr const char* kErrorPopup = "Operation failed";
 
@@ -99,6 +100,29 @@ namespace
         draw->AddLine(outline[5], center, color);
         if (dirty)
             draw->AddCircleFilled({x + radius, y - radius}, 2.f, ImGui::GetColorU32(ImGuiCol_CheckMark));
+    }
+
+    void DialogLabel(const char* text)
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(text);
+        ImGui::SameLine(ImGui::GetFontSize() * 8);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 24);
+    }
+
+    template<typename Entries>
+    void NamedCombo(const char* id, const char* hint, const Entries& entries, int& selected)
+    {
+        if (!ImGui::BeginCombo(id, selected < 0 ? hint : entries[size_t(selected)].second.c_str()))
+            return;
+        for (int i = 0; i < int(entries.size()); ++i)
+        {
+            ImGui::PushID(i);
+            if (ImGui::Selectable(entries[size_t(i)].second.c_str(), selected == i))
+                selected = i;
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
     }
 }
 
@@ -194,6 +218,7 @@ void Workspace::DrawDialogs()
 {
     DrawBusyOverlay();
     DrawReplaceTextureDialog();
+    DrawModelPictureDialog();
     DrawExtractAllDialog();
     DrawSceneDependencies();
     DrawErrorDialog();
@@ -818,6 +843,78 @@ void Workspace::DrawReplaceTextureDialog()
     if (confirmed || cancelled)
     {
         replacement.reset();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Workspace::ChooseModelPicture()
+{
+    try
+    {
+        const auto path = PickOpenFile(window, "Picture", "png,jpg,jpeg,bmp,dds");
+        if (!path.empty())
+            modelPicture->picture = path;
+    }
+    catch (const std::exception& ex)
+    {
+        log.Add(std::string("Error: ") + ex.what());
+    }
+}
+
+void Workspace::DrawModelPictureDialog()
+{
+    if (!modelPicture)
+        return;
+    ImGui::OpenPopup(kModelPicturePopup);
+    if (!ImGui::BeginPopupModal(kModelPicturePopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    auto& request = *modelPicture;
+
+    ImGui::TextUnformatted(request.model.GetName().c_str());
+    ImGui::Separator();
+    DialogLabel("Picture");
+    if (ImGui::Button("Choose..."))
+        ChooseModelPicture();
+    ImGui::SameLine();
+    ImGui::TextUnformatted(request.picture.empty() ? "PNG, JPEG, BMP or DDS" : FileName(request.picture).c_str());
+
+    DialogLabel("Keep it in");
+    NamedCombo("##Texture", "Choose a texture to overwrite", request.textures, request.texture);
+    if (request.materials.size() > 1)
+    {
+        DialogLabel("Material");
+        NamedCombo("##Material", "", request.materials, request.material);
+    }
+
+    DialogLabel("Fit");
+    int fit = int(request.fit);
+    if (ImGui::Combo("##Fit", &fit, "Fill, cut off the rest\0Whole picture, blurred sides\0"))
+        request.fit = RZModelPicture::Fit(fit);
+    ImGui::BeginDisabled(request.fit != RZModelPicture::Fit::Fill);
+    DialogLabel("Part to keep");
+    ImGui::SliderFloat("##Focus", &request.focus, 0.0f, 1.0f, "%.2f");
+    ImGui::SetItemTooltip("0 keeps the top or left of the picture, 1 the bottom or right.");
+    ImGui::EndDisabled();
+
+    DialogLabel("Seen from");
+    int view = int(request.view);
+    if (ImGui::Combo("##View", &view, "Automatic\0Phone menu camera\0The front, as a flat board\0"))
+        request.view = ModelPictureRequest::View(view);
+
+    ImGui::Separator();
+    ImGui::TextUnformatted("The chosen texture is overwritten. Nothing in this package uses the ones listed,\n"
+                           "but another package might: `pkztool unused-textures` checks the others.");
+    ImGui::BeginDisabled(!request.IsComplete());
+    const bool confirmed = ImGui::Button("OK");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool cancelled = ImGui::Button("Cancel");
+    if (confirmed)
+        ApplyModelPicture();
+    if (confirmed || cancelled)
+    {
+        modelPicture.reset();
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

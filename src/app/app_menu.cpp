@@ -66,6 +66,9 @@ namespace
         {"Extract texture (DDS)...", nullptr, Command::ExtractTextureDds},
         {"Replace texture (DDS)...", nullptr, Command::ReplaceTextureDds},
     };
+    constexpr MenuItem kModelItems[] = {
+        {"Put picture on model...", nullptr, Command::PutPictureOnModel},
+    };
     constexpr MenuItem kAudioItems[] = {
         {"Extract sample (WAV)...", nullptr, Command::ExtractAudio},
         {"Play sample", nullptr, Command::PlayAudio},
@@ -89,6 +92,7 @@ namespace
         DefineMenu("Edit", kEditItems),
         DefineMenu("View", kViewItems),
         DefineMenu("Texture", kTextureItems),
+        DefineMenu("Model", kModelItems),
         DefineMenu("Audio", kAudioItems),
     };
 }

@@ -23,6 +23,7 @@ enum class Command
     ExtractAudio,
     PlayAudio,
     PlayCutscene,
+    PutPictureOnModel,
     ToggleTheme,
     Exit,
     Count,
