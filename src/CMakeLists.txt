@@ -131,6 +131,9 @@ if(PKZGUI_BUILD_TESTS)
     pkzgui_test(file_dialog_test)
     add_test(NAME file_dialog COMMAND file_dialog_test "${CMAKE_CURRENT_BINARY_DIR}/test-dialogs")
 
+    pkzgui_test(mod_file_test)
+    add_test(NAME mod_file COMMAND mod_file_test "${CMAKE_CURRENT_BINARY_DIR}/test-mods")
+
     pkzgui_test(model_picture_test)
     add_test(NAME model_picture COMMAND model_picture_test "${CMAKE_CURRENT_BINARY_DIR}/test-model-picture")
 

@@ -38,6 +38,7 @@ namespace
         {"Save As...", nullptr, Command::SaveAs},
         {"Save Decompressed...", nullptr, Command::SaveDecompressed},
         kSeparator,
+        {"Extract file...", nullptr, Command::ExtractModFile},
         {"Extract all...", nullptr, Command::ExtractAll},
         kSeparator,
         {"Load schema..."},

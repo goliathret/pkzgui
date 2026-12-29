@@ -1,7 +1,9 @@
 #pragma once
+#include "mod/mod_file.h"
 #include "texture/texture.h"
 #include <atomic>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <mutex>
 #include <string>
@@ -12,6 +14,7 @@ struct BulkExportOptions
     bool textures = true;
     bool sounds = true;
     bool models = true;
+    bool files = true;
     ImageFormat textureFormat = ImageFormat::Png;
     bool modelsAsObj = false;
 };
@@ -21,9 +24,10 @@ struct BulkExportCounts
     size_t textures = 0;
     size_t sounds = 0;
     size_t models = 0;
+    size_t files = 0;
 };
 
-BulkExportCounts CountExportable(const PKPackage& package);
+BulkExportCounts CountExportable(const PKPackage& package, const PKModPack* mod = nullptr);
 
 class BulkExport
 {
@@ -37,7 +41,8 @@ public:
 
     ~BulkExport();
 
-    size_t Start(const PKPackage& package, const std::filesystem::path& folder, const BulkExportOptions& options);
+    size_t Start(const PKPackage& package, const PKModPack* mod, const std::filesystem::path& folder,
+        const BulkExportOptions& options);
     bool IsRunning() const { return task.valid(); }
     void Cancel() { cancelled = true; }
     size_t Done() const { return done; }
@@ -48,11 +53,12 @@ public:
 private:
     struct Job
     {
-        CMChunkResourceHeader header;
+        std::string name;
         std::filesystem::path path;
+        std::function<void(const std::filesystem::path&)> write;
     };
 
-    Result Run(const PKPackage& package, const std::vector<Job>& jobs);
+    Result Run(const std::vector<Job>& jobs);
 
     std::future<Result> task;
     std::atomic<size_t> done{0};

@@ -258,7 +258,7 @@ void Workspace::DrawChunkPanel()
     const bool rebuilt = key != searchKey;
     if (rebuilt)
     {
-        packageSearch.Build(session.package.get());
+        packageSearch.Build(session.package.get(), session.Mod());
         searchKey = key;
     }
     if (focusSearch)
@@ -284,7 +284,7 @@ void Workspace::DrawChunkPanel()
     if (searchText[0])
         DrawSearchResults();
     else if (session.package)
-        DrawChunkTree(*session.package, session.selected, sorter, tree);
+        DrawChunkTree(session, sorter, tree);
     HandleChunkKeys();
     ImGui::EndChild();
 }
@@ -416,6 +416,8 @@ void Workspace::DrawResourcePanel()
         DrawAnimCue();
     else if (audio)
         Execute(DrawAudioPreview(*audio, player));
+    else if (modPreview.IsActive())
+        Execute(modPreview.Draw());
     else if (session.selected)
     {
         const auto& chunk = *session.selected;
@@ -561,6 +563,8 @@ void Workspace::DrawFields()
             [&] { modelPreview.DrawFields(); });
     if (hudPreview.IsActive())
         section("HUD", true, [&] { hudPreview.DrawFields(); });
+    if (modPreview.IsActive())
+        section("Mod file", true, [&] { modPreview.DrawFields(); });
     if (scenePreview.IsActive())
         section("Preview", true, [&] { scenePreview.DrawFields(); });
     if (audio || !audioError.empty())
@@ -788,13 +792,17 @@ void Workspace::DrawExtractAllDialog()
     int modelFormat = extractOptions.modelsAsObj;
     if (ImGui::Combo("##Model format", &modelFormat, "GLB\0OBJ\0"))
         extractOptions.modelsAsObj = modelFormat;
-    ImGui::TextDisabled("Files go into textures, sounds and models folders.");
+    if (extractCounts->files)
+        ImGui::Checkbox(text("Mod files", extractCounts->files).c_str(), &extractOptions.files);
+    ImGui::TextDisabled(extractCounts->files ? "Mod files keep the folders they have in the mod."
+                                             : "Files go into textures, sounds and models folders.");
 
     BulkExportOptions chosen = extractOptions;
     chosen.textures &= extractCounts->textures > 0;
     chosen.sounds &= extractCounts->sounds > 0;
     chosen.models &= extractCounts->models > 0;
-    ImGui::BeginDisabled(!chosen.textures && !chosen.sounds && !chosen.models);
+    chosen.files &= extractCounts->files > 0;
+    ImGui::BeginDisabled(!chosen.textures && !chosen.sounds && !chosen.models && !chosen.files);
     const bool start = ImGui::Button("Choose folder...");
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -806,7 +814,7 @@ void Workspace::DrawExtractAllDialog()
             const auto folder = PickFolder(window);
             if (!folder.empty())
             {
-                const size_t count = bulkExport.Start(*session.package, std::filesystem::u8path(folder), chosen);
+                const size_t count = bulkExport.Start(*session.package, session.Mod(), std::filesystem::u8path(folder), chosen);
                 session.status = "Extracting " + std::to_string(count) + " file(s) to " + folder;
             }
         }

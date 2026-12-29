@@ -80,6 +80,12 @@ void Workspace::Execute(Command command)
         case Command::FindPackage:
             focusSearch = true;
             break;
+        case Command::OpenModPackage:
+            OpenModPackage();
+            break;
+        case Command::ExtractModFile:
+            ExtractSelectedModFile();
+            break;
         case Command::ExtractAll:
             BeginExtractAll();
             break;
@@ -136,6 +142,7 @@ void Workspace::UpdateMenus(AppMenu& menu) const
     menu.SetEnabled(Command::SaveAs, ready && hasPackage);
     menu.SetEnabled(Command::SaveDecompressed, ready && hasPackage);
     menu.SetEnabled(Command::ExtractAll, ready && hasPackage);
+    menu.SetEnabled(Command::ExtractModFile, ready && session.mod && session.mod->Find(session.selected));
     menu.SetEnabled(Command::FindPackage, ready && hasPackage);
     for (Command command : {Command::ExtractTexture, Command::ReplaceTexture, Command::ExtractTextureBmp,
              Command::ReplaceTextureBmp})
@@ -243,6 +250,7 @@ void Workspace::RefreshSelection()
     texturePreview.Update(session);
     modelPreview.Update(session, texturePreview.IsActive(), dependencies);
     hudPreview.Update(session, dependencies);
+    modPreview.Update(session);
     if (refreshAssets)
         RefreshAssetLayout(changed, dependencies);
 }
@@ -356,6 +364,31 @@ void Workspace::OpenPackage(bool focus)
     BeginPackageLoad(PickPackage(window), focus);
 }
 
+void Workspace::OpenModPackage()
+{
+    const auto* file = session.mod ? session.mod->Find(session.selected) : nullptr;
+    if (!file || IsBusy())
+        return;
+    focusIncomingPackage = true;
+    if (!incomingPackage.BeginLoad(file->chunk->data, {{}, FileName(file->path), session.path}))
+        session.error = incomingPackage.error;
+}
+
+void Workspace::ExtractSelectedModFile()
+{
+    const auto* file = session.mod ? session.mod->Find(session.selected) : nullptr;
+    if (!file)
+        throw std::runtime_error("Select a file of a mod first.");
+    const std::string name = SanitizeFileName(FileName(file->path));
+    const size_t dot = name.rfind('.');
+    const auto path = PickSaveFile(window, ModFileKindName(DetectModFile(*file)),
+        dot == std::string::npos ? "bin" : name.c_str() + dot + 1, name);
+    if (path.empty())
+        return;
+    ExtractModFile(*file, std::filesystem::u8path(path));
+    session.status = "Extracted " + path;
+}
+
 void Workspace::SavePackage(Command command)
 {
     if (!session.package)
@@ -368,7 +401,7 @@ void Workspace::SavePackage(Command command)
         destination = PickSaveFile(window, "Decompressed package", "pak", name.replace_extension(".pak").u8string());
     }
     else if (command == Command::SaveAs || destination.empty())
-        destination = PickPackageDestination(window, FileName(session.path));
+        destination = PickPackageDestination(window, session.path.empty() ? session.name : FileName(session.path));
     if (destination.empty())
         return;
     if (const auto existing = FindOpenPackage(destination); existing && *existing != focusedPackage)
@@ -410,7 +443,7 @@ void Workspace::ExportChunk(const CMChunk& chunk)
 void Workspace::BeginExtractAll()
 {
     if (session.package)
-        extractCounts = CountExportable(*session.package);
+        extractCounts = CountExportable(*session.package, session.Mod());
 }
 
 void Workspace::ExtractSelectedTexture(ImageFormat format)

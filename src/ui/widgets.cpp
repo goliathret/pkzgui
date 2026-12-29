@@ -56,9 +56,10 @@ namespace
         return false;
     }
 
-    void DrawChunk(const CMChunk& chunk, const CMChunk* parent, const CMChunk*& selected, ChunkSorter& sorter,
+    void DrawChunk(PackageSession& session, const CMChunk& chunk, const CMChunk* parent, ChunkSorter& sorter,
                    ChunkTree& tree, const std::vector<const CMChunk*>& revealPath)
     {
+        const CMChunk*& selected = session.selected;
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick;
         if (chunk.children.empty())
             flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
@@ -71,7 +72,7 @@ namespace
             ImGui::SetNextItemOpen(true);
         else if (&chunk == tree.toggle)
             ImGui::SetNextItemOpen(tree.toggleOpen);
-        const bool open = ImGui::TreeNodeEx(&chunk, flags, "%s", PackageChunkLabel(chunk).c_str());
+        const bool open = ImGui::TreeNodeEx(&chunk, flags, "%s", PackageChunkLabel(chunk, session.Mod()).c_str());
         tree.rows.push_back({&chunk, parent, open && !chunk.children.empty()});
         if (&chunk == selected && !revealPath.empty())
             ImGui::SetScrollHereY(0.5f);
@@ -82,7 +83,7 @@ namespace
         if (!open || chunk.children.empty())
             return;
         for (const CMChunk* child : sorter.Children(&chunk))
-            DrawChunk(*child, &chunk, selected, sorter, tree, revealPath);
+            DrawChunk(session, *child, &chunk, sorter, tree, revealPath);
         ImGui::TreePop();
     }
 }
@@ -186,16 +187,16 @@ void KeepItemVisible()
         ImGui::SetScrollY(bottom - height);
 }
 
-void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, ChunkTree& tree)
+void DrawChunkTree(PackageSession& session, ChunkSorter& sorter, ChunkTree& tree)
 {
     std::vector<const CMChunk*> path;
     if (tree.reveal)
-        for (const auto& root : package.rootChunks)
-            if (FindChunkPath(root, selected, path))
+        for (const auto& root : session.package->rootChunks)
+            if (FindChunkPath(root, session.selected, path))
                 break;
     tree.rows.clear();
     for (const CMChunk* root : sorter.Children(nullptr))
-        DrawChunk(*root, nullptr, selected, sorter, tree, path);
+        DrawChunk(session, *root, nullptr, sorter, tree, path);
     tree.toggle = nullptr;
     tree.reveal = tree.follow = false;
 }

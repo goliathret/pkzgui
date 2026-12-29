@@ -44,7 +44,7 @@ struct ChunkTree
 };
 
 void KeepItemVisible();
-void DrawChunkTree(const PKPackage& package, const CMChunk*& selected, ChunkSorter& sorter, ChunkTree& tree);
+void DrawChunkTree(PackageSession& session, ChunkSorter& sorter, ChunkTree& tree);
 
 class DebugLog
 {

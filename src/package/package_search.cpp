@@ -54,8 +54,10 @@ std::string PackageResourceTypeName(const CMChunkResourceHeader& resource)
     return resource.GetResourceTypeName();
 }
 
-std::string PackageChunkLabel(const CMChunk& chunk)
+std::string PackageChunkLabel(const CMChunk& chunk, const PKModPack* mod)
 {
+    if (const auto* file = mod ? mod->Find(&chunk) : nullptr)
+        return file->path;
     if (chunk.GetMaskedID() == GenSub_Resource)
     {
         const auto resource = ReadResourceHeader(chunk);
@@ -67,19 +69,19 @@ std::string PackageChunkLabel(const CMChunk& chunk)
            std::to_string(chunk.length);
 }
 
-void PackageSearch::Build(const PKPackage* package)
+void PackageSearch::Build(const PKPackage* package, const PKModPack* mod)
 {
     entries.clear();
     matches.clear();
     if (!package)
         return;
     for (const auto& root : package->rootChunks)
-        IndexChunk(root, {});
+        IndexChunk(root, {}, mod);
 }
 
-void PackageSearch::IndexChunk(const CMChunk& chunk, const std::string& path)
+void PackageSearch::IndexChunk(const CMChunk& chunk, const std::string& path, const PKModPack* mod)
 {
-    const auto label = PackageChunkLabel(chunk);
+    const auto label = PackageChunkLabel(chunk, mod);
     std::string text = label + " " + ToString(chunk.GetIDToEnum()) + " " + Hex(chunk.GetMaskedID());
     if (const auto resource = ReadResourceHeader(chunk))
     {
@@ -91,7 +93,7 @@ void PackageSearch::IndexChunk(const CMChunk& chunk, const std::string& path)
 
     const auto childPath = path.empty() ? label : path + " / " + label;
     for (const auto& child : chunk.children)
-        IndexChunk(child, childPath);
+        IndexChunk(child, childPath, mod);
 }
 
 void PackageSearch::Filter(const std::string& query)

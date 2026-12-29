@@ -54,11 +54,34 @@ namespace
         }
         ExportGeometryGlb(path.u8string(), geometry, images);
     }
+
+    void ExportResource(const PKPackage& package, const CMChunkResourceHeader& header, const std::filesystem::path& path)
+    {
+        switch (header.GetResourceType())
+        {
+        case kCMResourceType_Texture:
+            ExtractTexture(package, header, path.u8string());
+            break;
+        case kCMResourceType_AudioSample:
+            ExportWav(RZAudioSample::Load(package, header), path);
+            break;
+        default:
+            ExportModel(package, header, path);
+            break;
+        }
+    }
+
+    bool IsExtractable(const PKModPack::File& file)
+    {
+        return file.chunk && PKModPack::IsSafePath(file.path);
+    }
 }
 
-BulkExportCounts CountExportable(const PKPackage& package)
+BulkExportCounts CountExportable(const PKPackage& package, const PKModPack* mod)
 {
     BulkExportCounts counts;
+    if (mod)
+        counts.files = size_t(std::count_if(mod->Files().begin(), mod->Files().end(), IsExtractable));
     ForEachResource(package, [&](const CMChunkResourceHeader& header) {
         const auto type = header.GetResourceType();
         counts.textures += type == kCMResourceType_Texture;
@@ -75,7 +98,8 @@ BulkExport::~BulkExport()
         task.wait();
 }
 
-size_t BulkExport::Start(const PKPackage& package, const std::filesystem::path& folder, const BulkExportOptions& options)
+size_t BulkExport::Start(const PKPackage& package, const PKModPack* mod, const std::filesystem::path& folder,
+    const BulkExportOptions& options)
 {
     if (IsRunning())
         throw std::runtime_error("An extraction is already running.");
@@ -96,19 +120,25 @@ size_t BulkExport::Start(const PKPackage& package, const std::filesystem::path& 
         std::string file = base + "." + extension;
         for (int copy = 2; !used.insert(Lowercase(directory + "/" + file)).second; ++copy)
             file = base + "_" + std::to_string(copy) + "." + extension;
-        jobs.push_back({header, folder / directory / std::filesystem::u8path(file)});
+        jobs.push_back({header.GetName(), folder / directory / std::filesystem::u8path(file),
+            [&package, header](const std::filesystem::path& path) { ExportResource(package, header, path); }});
     });
+    if (mod && options.files)
+        for (const auto& file : mod->Files())
+            if (IsExtractable(file))
+                jobs.push_back({file.path, folder / std::filesystem::u8path(file.path),
+                    [file](const std::filesystem::path& path) { ExtractModFile(file, path); }});
     for (const Job& job : jobs)
         std::filesystem::create_directories(job.path.parent_path());
 
     done = 0;
     cancelled = false;
     total = jobs.size();
-    task = std::async(std::launch::async, [this, &package, jobs = std::move(jobs)] { return Run(package, jobs); });
+    task = std::async(std::launch::async, [this, jobs = std::move(jobs)] { return Run(jobs); });
     return total;
 }
 
-BulkExport::Result BulkExport::Run(const PKPackage& package, const std::vector<Job>& jobs)
+BulkExport::Result BulkExport::Run(const std::vector<Job>& jobs)
 {
     Result result;
     for (const Job& job : jobs)
@@ -120,27 +150,16 @@ BulkExport::Result BulkExport::Run(const PKPackage& package, const std::vector<J
         }
         {
             const std::lock_guard lock(mutex);
-            current = job.header.GetName();
+            current = job.name;
         }
         try
         {
-            switch (job.header.GetResourceType())
-            {
-            case kCMResourceType_Texture:
-                ExtractTexture(package, job.header, job.path.u8string());
-                break;
-            case kCMResourceType_AudioSample:
-                ExportWav(RZAudioSample::Load(package, job.header), job.path);
-                break;
-            default:
-                ExportModel(package, job.header, job.path);
-                break;
-            }
+            job.write(job.path);
             ++result.written;
         }
         catch (const std::exception& error)
         {
-            result.failures.push_back(job.header.GetName() + ": " + error.what());
+            result.failures.push_back(job.name + ": " + error.what());
         }
         ++done;
     }

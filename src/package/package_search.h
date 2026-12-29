@@ -1,11 +1,12 @@
 #pragma once
+#include "Package/PKModPack.h"
 #include "Package/PKPackage.h"
 #include "package/package_sort.h"
 #include <string>
 #include <vector>
 
 std::string PackageResourceTypeName(const CMChunkResourceHeader& resource);
-std::string PackageChunkLabel(const CMChunk& chunk);
+std::string PackageChunkLabel(const CMChunk& chunk, const PKModPack* mod = nullptr);
 
 class PackageSearch
 {
@@ -18,14 +19,14 @@ public:
         std::string text;
     };
 
-    void Build(const PKPackage* package);
+    void Build(const PKPackage* package, const PKModPack* mod = nullptr);
     void Filter(const std::string& query);
     void Sort(const ChunkSorter& sorter);
     size_t Count() const { return matches.size(); }
     const Entry& Result(size_t index) const { return entries.at(matches.at(index)); }
 
 private:
-    void IndexChunk(const CMChunk& chunk, const std::string& path);
+    void IndexChunk(const CMChunk& chunk, const std::string& path, const PKModPack* mod);
 
     std::vector<Entry> entries;
     std::vector<size_t> matches;

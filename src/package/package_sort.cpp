@@ -49,7 +49,7 @@ bool ChunkSorter::Update(const PackageSession& session)
 uint64_t ChunkSorter::Index(const PackageSession& session, const CMChunk& chunk)
 {
     Keys entry;
-    entry.name = Lowercase(PackageChunkLabel(chunk));
+    entry.name = Lowercase(PackageChunkLabel(chunk, session.Mod()));
     entry.type = Lowercase(ToString(chunk.GetIDToEnum()));
     entry.id = chunk.GetMaskedID();
     if (const auto resource = ResourceOf(chunk))

@@ -2,6 +2,7 @@
 #include "app/app_menu.h"
 #include "audio/audio.h"
 #include "hud/hud_preview.h"
+#include "mod/mod_preview.h"
 #include "model/model_picture.h"
 #include "model/model_preview.h"
 #include "package/bulk_export.h"
@@ -79,6 +80,8 @@ private:
     std::vector<const PKPackage*> DependencyPackages() const;
     void SavePackage(Command command);
     void ExportChunk(const CMChunk& chunk);
+    void OpenModPackage();
+    void ExtractSelectedModFile();
     void BeginExtractAll();
     void ExtractSelectedTexture(ImageFormat format);
     void BeginTextureReplacement(ImageFormat format);
@@ -159,6 +162,7 @@ private:
     ModelPreview modelPreview;
     HudPreview hudPreview;
     ScenePreview scenePreview;
+    ModPreview modPreview;
     AudioPlayer player;
     DebugLog log;
     PaneSizes panes;
