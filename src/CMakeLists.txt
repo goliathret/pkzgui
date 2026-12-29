@@ -57,6 +57,7 @@ add_library(pkzgui_lib STATIC
     model/model_controls.cpp
     model/model_inspector.cpp
     model/model_layers.cpp
+    model/model_picture.cpp
     model/model_preview.cpp
     model/model_renderer.cpp
     model/orbit_camera.cpp
@@ -126,6 +127,9 @@ if(PKZGUI_BUILD_TESTS)
 
     pkzgui_test(file_dialog_test)
     add_test(NAME file_dialog COMMAND file_dialog_test "${CMAKE_CURRENT_BINARY_DIR}/test-dialogs")
+
+    pkzgui_test(model_picture_test)
+    add_test(NAME model_picture COMMAND model_picture_test "${CMAKE_CURRENT_BINARY_DIR}/test-model-picture")
 
     pkzgui_test(model_preview_test)
     add_test(NAME model_selection COMMAND model_preview_test)
