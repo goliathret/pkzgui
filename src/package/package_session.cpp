@@ -52,30 +52,62 @@ namespace
     }
 }
 
-bool PackageSession::Load(const std::string& packagePath)
+void PackageSession::Read(const std::vector<uint8_t>& bytes, const PackageSource& source)
 {
+    const std::string& shown = source.path.empty() ? source.name : source.path;
+    PackageSession loaded;
+    loaded.package = std::make_unique<PKPackage>();
+    loaded.package->ReadFromMemoryAutoEndian(bytes);
+    if (!source.path.empty())
+        loaded.package->sourcePath = std::filesystem::u8path(source.path);
+    if (loaded.package->rootChunks.empty())
+        throw std::runtime_error("Package contains no chunks: " + shown);
+    auto snapshot = loaded.package->wasCompressed ? loaded.package->Serialize() : bytes;
+    loaded.status = DescribePackage(shown, *loaded.package);
+    const size_t repairs = RepairResourceOffsets(*loaded.package);
+    if (repairs)
+        loaded.status += " - recovered " + std::to_string(repairs) + " stale post-load offset(s). Save to write the repair.";
     try
     {
-        auto candidate = std::make_unique<PKPackage>();
-        const auto bytes = ReadFile(std::filesystem::u8path(packagePath));
-        candidate->ReadFromMemoryAutoEndian(bytes);
-        candidate->sourcePath = std::filesystem::u8path(packagePath);
-        if (candidate->rootChunks.empty())
-            throw std::runtime_error("Package contains no chunks: " + packagePath);
+        loaded.mod = PKModPack::Read(*loaded.package);
+        if (loaded.mod)
+            loaded.status += " - mod with " + std::to_string(loaded.mod->Files().size()) + " file(s)";
+    }
+    catch (const std::exception& ex)
+    {
+        loaded.status += std::string(" - ") + ex.what();
+    }
+    loaded.savedBytes = std::move(snapshot);
+    loaded.path = source.path;
+    loaded.name = source.name;
+    loaded.parent = source.parent;
+    Adopt(std::move(loaded));
+}
 
-        auto snapshot = candidate->wasCompressed ? candidate->Serialize() : bytes;
-        status = DescribePackage(packagePath, *candidate);
-        const size_t repairs = RepairResourceOffsets(*candidate);
-        if (repairs)
-            status += " - recovered " + std::to_string(repairs) + " stale post-load offset(s). Save to write the repair.";
-        package = std::move(candidate);
-        savedBytes = std::move(snapshot);
-        path = packagePath;
+void PackageSession::Adopt(PackageSession&& loaded)
+{
+    if (loaded.package)
+    {
+        mod = std::move(loaded.mod);
+        package = std::move(loaded.package);
+        savedBytes = std::move(loaded.savedBytes);
+        path = std::move(loaded.path);
+        name = std::move(loaded.name);
+        parent = std::move(loaded.parent);
+        status = std::move(loaded.status);
         selected = &package->rootChunks.front();
         dirty = false;
         edits.clear();
         ++revision;
-        error.clear();
+    }
+    error = std::move(loaded.error);
+}
+
+bool PackageSession::Load(const std::string& packagePath)
+{
+    try
+    {
+        Read(ReadFile(std::filesystem::u8path(packagePath)), {packagePath, FileName(packagePath), {}});
         return true;
     }
     catch (const std::exception& ex)
@@ -85,15 +117,15 @@ bool PackageSession::Load(const std::string& packagePath)
     }
 }
 
-bool PackageSession::BeginLoad(const std::string& packagePath)
+bool PackageSession::Begin(std::function<void(PackageSession&)> load)
 {
     if (IsLoading())
         return false;
     try
     {
-        pending = std::async(std::launch::async, [packagePath] {
+        pending = std::async(std::launch::async, [load = std::move(load)] {
             auto result = std::make_unique<PackageSession>();
-            result->Load(packagePath);
+            load(*result);
             return result;
         });
         error.clear();
@@ -106,25 +138,32 @@ bool PackageSession::BeginLoad(const std::string& packagePath)
     }
 }
 
+bool PackageSession::BeginLoad(const std::string& packagePath)
+{
+    return Begin([packagePath](PackageSession& result) { result.Load(packagePath); });
+}
+
+bool PackageSession::BeginLoad(std::vector<uint8_t> bytes, PackageSource source)
+{
+    return Begin([bytes = std::move(bytes), source = std::move(source)](PackageSession& result) {
+        try
+        {
+            result.Read(bytes, source);
+        }
+        catch (const std::exception& ex)
+        {
+            result.error = ex.what();
+        }
+    });
+}
+
 void PackageSession::PollLoad()
 {
     if (!IsLoading() || pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
         return;
     try
     {
-        auto result = pending.get();
-        if (result->package)
-        {
-            package = std::move(result->package);
-            savedBytes = std::move(result->savedBytes);
-            path = std::move(result->path);
-            status = std::move(result->status);
-            selected = &package->rootChunks.front();
-            dirty = false;
-            edits.clear();
-            ++revision;
-        }
-        error = std::move(result->error);
+        Adopt(std::move(*pending.get()));
     }
     catch (const std::exception& ex)
     {

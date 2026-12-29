@@ -1,18 +1,30 @@
 #pragma once
+#include "Package/PKModPack.h"
 #include "Package/PKPackage.h"
 #include "Resource/ResourceHeader.h"
 #include <cstdint>
+#include <functional>
 #include <future>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
+struct PackageSource
+{
+    std::string path;
+    std::string name;
+    std::string parent;
+};
+
 struct PackageSession
 {
     std::unique_ptr<PKPackage> package;
+    std::optional<PKModPack> mod;
     const CMChunk* selected = nullptr;
     std::string path;
+    std::string name;
+    std::string parent;
     std::string status = "No package loaded.";
     std::string error;
     bool dirty = false;
@@ -20,9 +32,11 @@ struct PackageSession
 
     bool Load(const std::string& packagePath);
     bool BeginLoad(const std::string& packagePath);
+    bool BeginLoad(std::vector<uint8_t> bytes, PackageSource source);
     void PollLoad();
     bool IsLoading() const { return pending.valid(); }
     bool Merge(const std::string& sourcePath);
+    const PKModPack* Mod() const { return mod ? &*mod : nullptr; }
     enum class SaveFormat { Preserve, Decompressed };
     bool Save(const std::string& destination, SaveFormat format = SaveFormat::Preserve);
 
@@ -31,6 +45,10 @@ struct PackageSession
     uint64_t EditStamp(const CMChunkResourceHeader& resource) const;
 
 private:
+    void Read(const std::vector<uint8_t>& bytes, const PackageSource& source);
+    void Adopt(PackageSession&& loaded);
+    bool Begin(std::function<void(PackageSession&)> load);
+
     std::vector<uint8_t> savedBytes;
     std::vector<std::pair<CMChunkResourceHeader, uint64_t>> edits;
     std::future<std::unique_ptr<PackageSession>> pending;
