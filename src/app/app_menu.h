@@ -13,6 +13,8 @@ enum class Command
     SaveAs,
     SaveDecompressed,
     ExtractAll,
+    ExtractModFile,
+    OpenModPackage,
     FindPackage,
     ExtractTexture,
     ReplaceTexture,

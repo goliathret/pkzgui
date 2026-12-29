@@ -26,6 +26,8 @@ void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header
 void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const BUPng::Image& image,
     uint32_t width, uint32_t height);
 
+void DrawFittedTexture(unsigned int texture, uint32_t width, uint32_t height);
+
 class TexturePreview
 {
 public:

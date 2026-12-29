@@ -226,6 +226,19 @@ void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header
     StoreReplacement(session, header, texture, resized);
 }
 
+void DrawFittedTexture(unsigned int texture, uint32_t width, uint32_t height)
+{
+    const ImVec2 available = ImGui::GetContentRegionAvail();
+    const float scale = std::min({1.0f, available.x / width, available.y / height});
+    if (scale <= 0)
+        return;
+    const ImVec2 size(width * scale, height * scale);
+    const ImVec2 cursor = ImGui::GetCursorPos();
+    ImGui::SetCursorPos(ImVec2(cursor.x + (available.x - size.x) / 2, cursor.y + (available.y - size.y) / 2));
+    DrawCheckerboard(ImGui::GetCursorScreenPos(), size);
+    ImGui::Image(static_cast<ImTextureID>(texture), size);
+}
+
 TexturePreview::~TexturePreview()
 {
     Clear();
@@ -298,15 +311,7 @@ void TexturePreview::Draw() const
     else
         ImGui::TextDisabled("%u x %u", descriptor.width, descriptor.height);
 
-    const ImVec2 available = ImGui::GetContentRegionAvail();
-    const float scale = std::min({1.0f, available.x / descriptor.PreviewWidth(), available.y / descriptor.height});
-    if (scale <= 0)
-        return;
-    const ImVec2 size(descriptor.PreviewWidth() * scale, descriptor.height * scale);
-    const ImVec2 cursor = ImGui::GetCursorPos();
-    ImGui::SetCursorPos(ImVec2(cursor.x + (available.x - size.x) / 2, cursor.y + (available.y - size.y) / 2));
-    DrawCheckerboard(ImGui::GetCursorScreenPos(), size);
-    ImGui::Image(static_cast<ImTextureID>(texture), size);
+    DrawFittedTexture(texture, descriptor.PreviewWidth(), descriptor.height);
 }
 
 void TexturePreview::DrawFields() const
