@@ -1,5 +1,7 @@
 #include "platform/platform.h"
 #include <nfd.h>
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -142,6 +144,17 @@ std::string SanitizeFileName(std::string name)
 std::string FileName(const std::string& path)
 {
     return std::filesystem::u8path(path).filename().u8string();
+}
+
+std::string Lowercase(std::string text)
+{
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return text;
+}
+
+bool ContainsIgnoreCase(const std::string& text, const std::string& part)
+{
+    return Lowercase(text).find(Lowercase(part)) != std::string::npos;
 }
 
 TemporaryDirectory::TemporaryDirectory()

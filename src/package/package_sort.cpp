@@ -1,17 +1,11 @@
 #include "package/package_sort.h"
 #include "package/package_search.h"
+#include "platform/platform.h"
 #include <algorithm>
-#include <cctype>
 #include <tuple>
 
 namespace
 {
-    std::string Lowercase(std::string text)
-    {
-        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
-        return text;
-    }
-
     std::optional<CMChunkResourceHeader> ResourceOf(const CMChunk& chunk)
     {
         const CMChunk* header =

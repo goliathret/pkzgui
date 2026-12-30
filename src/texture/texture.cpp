@@ -6,7 +6,6 @@
 #include "BaseUtils/BUPng.h"
 #include "imgui.h"
 #include <algorithm>
-#include <cctype>
 #include <stdexcept>
 
 namespace
@@ -176,8 +175,7 @@ std::vector<uint8_t> EncodeImage(ImageFormat format, const uint8_t* rgba, uint32
 void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& header, const std::string& path)
 {
     const RZTexture texture = RZTexture::Load(package, header);
-    auto extension = std::filesystem::u8path(path).extension().u8string();
-    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return std::tolower(c); });
+    const auto extension = Lowercase(std::filesystem::u8path(path).extension().u8string());
     if (extension == ".dds")
         WriteFile(std::filesystem::u8path(path), texture.ToDds());
     else

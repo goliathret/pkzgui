@@ -1,8 +1,8 @@
 #include "game/game_session.h"
+#include "platform/platform.h"
 #include "ui/widgets.h"
 #include "imgui.h"
 #include <algorithm>
-#include <cctype>
 
 namespace
 {
@@ -37,8 +37,7 @@ void GameSession::RefreshDataFiles()
         if (!entry->is_regular_file(fileError))
             continue;
         const auto& path = entry->path();
-        auto ext = path.extension().u8string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+        const auto ext = Lowercase(path.extension().u8string());
         if (ext != ".pkz" && ext != ".pak")
             continue;
         dataFiles.push_back(path.u8string());
@@ -111,7 +110,7 @@ void GameSession::DrawDataPanel(float width, float height)
         for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
         {
             const auto& path = dataFiles[static_cast<size_t>(i)];
-            const auto label = std::filesystem::u8path(path).filename().u8string();
+            const auto label = FileName(path);
             ImGui::PushID(i);
             if (ImGui::Selectable(label.c_str(), workspace.IsPackageOpen(path)))
                 workspace.Open(path);

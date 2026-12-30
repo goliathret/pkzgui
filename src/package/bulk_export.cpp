@@ -5,7 +5,6 @@
 #include "platform/platform.h"
 #include "Resource/RZGeometry.h"
 #include <algorithm>
-#include <cctype>
 #include <set>
 
 namespace
@@ -26,12 +25,6 @@ namespace
             {
             }
         });
-    }
-
-    std::string Lowercase(std::string text)
-    {
-        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
-        return text;
     }
 
     void ExportModel(const PKPackage& package, const CMChunkResourceHeader& header, const std::filesystem::path& path)

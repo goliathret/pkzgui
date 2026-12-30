@@ -17,6 +17,8 @@ std::vector<uint8_t> ReadFile(const std::filesystem::path& path);
 void WriteFile(const std::filesystem::path& path, const std::vector<uint8_t>& bytes);
 std::string SanitizeFileName(std::string name);
 std::string FileName(const std::string& path);
+std::string Lowercase(std::string text);
+bool ContainsIgnoreCase(const std::string& text, const std::string& part);
 
 class TemporaryDirectory
 {

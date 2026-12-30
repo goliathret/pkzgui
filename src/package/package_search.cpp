@@ -1,19 +1,12 @@
 #include "package/package_search.h"
 #include "Resource/ResourceHeader.h"
+#include "platform/platform.h"
 #include <algorithm>
-#include <cctype>
 #include <optional>
 #include <sstream>
 
 namespace
 {
-    std::string Lowercase(std::string text)
-    {
-        std::transform(text.begin(), text.end(), text.begin(),
-                       [](unsigned char c) { return std::tolower(c); });
-        return text;
-    }
-
     std::string Hex(uint32_t value)
     {
         std::ostringstream text;

@@ -3,7 +3,6 @@
 #include "platform/platform.h"
 #include "texture/texture.h"
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -22,9 +21,7 @@ namespace
     std::string Extension(const std::string& path)
     {
         const size_t dot = path.find_last_of("./");
-        std::string extension = dot == std::string::npos || path[dot] == '/' ? "" : path.substr(dot + 1);
-        std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return std::tolower(c); });
-        return extension;
+        return dot == std::string::npos || path[dot] == '/' ? "" : Lowercase(path.substr(dot + 1));
     }
 
     bool IsText(const std::vector<uint8_t>& bytes)

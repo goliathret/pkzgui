@@ -35,12 +35,6 @@ namespace
         ImGui::TextDisabled("%s", text);
     }
 
-    std::string Lowercase(std::string text)
-    {
-        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-        return text;
-    }
-
     std::string SamplerName(const CMChunkMaterialInfo::Sampler& sampler)
     {
         if (!sampler.crc)

@@ -1,6 +1,5 @@
 #include "ui/workspace.h"
-#include <algorithm>
-#include <cctype>
+#include "platform/platform.h"
 
 namespace
 {
@@ -8,12 +7,6 @@ const CMChunk* CatalogChunk(const PackageSession& session)
 {
     const auto* root = session.package ? session.package->FindRoot(Root) : nullptr;
     return root ? root->FindChild(Gen_PackagesInfo) : nullptr;
-}
-
-std::string Lower(std::string value)
-{
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
-    return value;
 }
 }
 
@@ -88,7 +81,7 @@ void Workspace::DrawPackageCatalog(const CMChunk& chunk)
     ImGui::BeginDisabled(!editing);
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##Catalog search", "Search packages by name or ID", catalogFilter, sizeof(catalogFilter));
-    const auto query = Lower(catalogFilter);
+    const std::string query = catalogFilter;
     const float treeWidth = ImGui::GetContentRegionAvail().x * .55f;
     ImGui::BeginChild("Package hierarchy", ImVec2(treeWidth, 0), ImGuiChildFlags_Borders,
         ImGuiWindowFlags_HorizontalScrollbar);
@@ -126,7 +119,7 @@ void Workspace::DrawPackageCatalog(const CMChunk& chunk)
     {
         for (const auto& [id, entry] : catalog->entries)
         {
-            if (Lower(entry.name).find(query) == std::string::npos && std::to_string(id) != query)
+            if (!ContainsIgnoreCase(entry.name, query) && std::to_string(id) != query)
                 continue;
             ImGui::PushID(static_cast<int>(id));
             if (ImGui::Selectable(entry.name.c_str(), catalogEntry == id))
