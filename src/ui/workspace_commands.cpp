@@ -463,18 +463,14 @@ void Workspace::BeginTextureReplacement(ImageFormat format)
     if (texture.desc.Is2D() && !texture.desc.UsesSplitMipLayout())
     {
         const auto bytes = ReadFile(std::filesystem::u8path(path));
+        const auto useSize = [&](const auto& image) {
+            width = int(image.width);
+            height = int(image.height);
+        };
         if (format == ImageFormat::Dds)
-        {
-            const auto image = BUDds::Decode(bytes);
-            width = int(image.width);
-            height = int(image.height);
-        }
+            useSize(BUDds::Decode(bytes));
         else
-        {
-            const auto image = DecodeTextureImage(bytes);
-            width = int(image.width);
-            height = int(image.height);
-        }
+            useSize(DecodeTextureImage(bytes));
     }
     replacement = TextureReplacement{path, width, height, format == ImageFormat::Dds};
 }
