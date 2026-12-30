@@ -38,7 +38,7 @@ ScenePreview::~ScenePreview()
     Clear();
 }
 
-void ScenePreview::Clear()
+void ScenePreview::ReleaseAssets()
 {
     for (auto& entry : textures)
         renderer.DeleteTexture(entry.second);
@@ -47,9 +47,16 @@ void ScenePreview::Clear()
     actors.clear();
     meshes.clear();
     styles.clear();
+    missing.clear();
+    textureName.clear();
+    frameOnDraw = dirty = true;
+}
+
+void ScenePreview::Clear()
+{
+    ReleaseAssets();
     joints.clear();
     parents.clear();
-    missing.clear();
     scene.reset();
     cameraTrack.reset();
     particle.reset();
@@ -57,9 +64,7 @@ void ScenePreview::Clear()
     header.reset();
     title.clear();
     error.clear();
-    textureName.clear();
     active = playing = soundFollows = false;
-    frameOnDraw = dirty = true;
     trailLayer = 0;
     time = 0;
 }
@@ -129,16 +134,7 @@ void ScenePreview::Update(const PackageSession& session, const std::optional<CMC
 
 void ScenePreview::RebuildAssets()
 {
-    for (auto& entry : textures)
-        renderer.DeleteTexture(entry.second);
-    textures.clear();
-    renderer.Release();
-    actors.clear();
-    meshes.clear();
-    styles.clear();
-    missing.clear();
-    textureName.clear();
-    frameOnDraw = dirty = true;
+    ReleaseAssets();
     try
     {
         if (scene)

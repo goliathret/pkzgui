@@ -51,6 +51,7 @@ private:
     };
 
     void Clear();
+    void ReleaseAssets();
     void RebuildAssets();
     std::optional<Resource> FindResource(uint32_t type, uint32_t crc) const;
     const ModelRenderer::Texture& Texture(uint32_t crc);
