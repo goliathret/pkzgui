@@ -62,24 +62,22 @@ void GameLauncher::DrawAddPanel()
     ImGui::TextUnformatted("Add game");
     ImGui::Spacing();
 
-    size_t defCount = 0;
-    const GameDefinition* defs = GameDefinitions(defCount);
-    if (selectedDefinition < 0 || static_cast<size_t>(selectedDefinition) >= defCount)
-        selectedDefinition = 0;
-
-    if (ImGui::BeginCombo("##GameDef", defs[selectedDefinition].title))
+    const auto& definitions = GameDefinitions();
+    if (ImGui::BeginCombo("##GameDef", definitions[selectedDefinition].title))
     {
-        for (size_t i = 0; i < defCount; ++i)
+        for (size_t i = 0; i < definitions.size(); ++i)
         {
             char label[256];
-            std::snprintf(label, sizeof(label), "%s  [%s]", defs[i].title, defs[i].platformLabel);
-            if (ImGui::Selectable(label, static_cast<int>(i) == selectedDefinition))
-                selectedDefinition = static_cast<int>(i);
+            std::snprintf(label, sizeof(label), "%s  [%s]", definitions[i].title,
+                PlatformLabel(definitions[i].platform));
+            if (ImGui::Selectable(label, i == selectedDefinition))
+                selectedDefinition = i;
         }
         ImGui::EndCombo();
     }
 
-    ImGui::TextDisabled("Platform: %s", defs[selectedDefinition].platformLabel);
+    const GameDefinition& selected = definitions[selectedDefinition];
+    ImGui::TextDisabled("Platform: %s", PlatformLabel(selected.platform));
     ImGui::Spacing();
     ImGui::TextUnformatted("Game path");
     ImGui::SetNextItemWidth(-1);
@@ -99,8 +97,8 @@ void GameLauncher::DrawAddPanel()
         if (pathBuffer[0])
         {
             GameEntry entry;
-            entry.title = defs[selectedDefinition].title;
-            entry.platform = defs[selectedDefinition].platform;
+            entry.title = selected.title;
+            entry.platform = selected.platform;
             entry.path = pathBuffer;
             config.Add(std::move(entry));
             pathBuffer[0] = 0;

@@ -27,15 +27,14 @@ namespace
     }
 }
 
-const GameDefinition* GameDefinitions(size_t& count)
+const std::vector<GameDefinition>& GameDefinitions()
 {
-    static const GameDefinition kDefs[] = {
-        {"Spider-Man: Edge of Time", GamePlatform::ReEOT, "X360 / Re-EOT"},
-        {"Spider-Man: Shattered Dimensions", GamePlatform::X360, "X360"},
-        {"Spider-Man: Shattered Dimensions", GamePlatform::PC, "PC"},
+    static const std::vector<GameDefinition> definitions = {
+        {"Spider-Man: Edge of Time", GamePlatform::ReEOT},
+        {"Spider-Man: Shattered Dimensions", GamePlatform::X360},
+        {"Spider-Man: Shattered Dimensions", GamePlatform::PC},
     };
-    count = sizeof(kDefs) / sizeof(kDefs[0]);
-    return kDefs;
+    return definitions;
 }
 
 const char* PlatformLabel(GamePlatform platform)

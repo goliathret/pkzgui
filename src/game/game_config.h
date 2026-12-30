@@ -13,7 +13,6 @@ struct GameDefinition
 {
     const char* title;
     GamePlatform platform;
-    const char* platformLabel;
 };
 
 struct GameEntry
@@ -24,7 +23,7 @@ struct GameEntry
     std::string id;
 };
 
-const GameDefinition* GameDefinitions(size_t& count);
+const std::vector<GameDefinition>& GameDefinitions();
 const char* PlatformLabel(GamePlatform platform);
 std::string MakeGameEntryId(const std::string& title, GamePlatform platform, const std::string& path);
 
