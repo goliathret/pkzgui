@@ -137,18 +137,13 @@ void Workspace::UpdateMenus(AppMenu& menu) const
         resource->GetResourceType() == kCMResourceType_Texture;
     const bool audioSelected = ready && audio.has_value();
     menu.SetEnabled(Command::OpenPackage, ready);
-    menu.SetEnabled(Command::MergePackage, ready && hasPackage);
-    menu.SetEnabled(Command::Save, ready && hasPackage);
-    menu.SetEnabled(Command::SaveAs, ready && hasPackage);
-    menu.SetEnabled(Command::SaveDecompressed, ready && hasPackage);
-    menu.SetEnabled(Command::ExtractAll, ready && hasPackage);
+    for (Command command : {Command::MergePackage, Command::Save, Command::SaveAs, Command::SaveDecompressed,
+             Command::ExtractAll, Command::FindInPackage})
+        menu.SetEnabled(command, ready && hasPackage);
     menu.SetEnabled(Command::ExtractModFile, ready && session.mod && session.mod->Find(session.selected));
-    menu.SetEnabled(Command::FindInPackage, ready && hasPackage);
     for (Command command : {Command::ExtractTexturePng, Command::ReplaceTexturePng, Command::ExtractTextureBmp,
-             Command::ReplaceTextureBmp})
+             Command::ReplaceTextureBmp, Command::ExtractTextureDds, Command::ReplaceTextureDds})
         menu.SetEnabled(command, textureSelected);
-    menu.SetEnabled(Command::ExtractTextureDds, textureSelected);
-    menu.SetEnabled(Command::ReplaceTextureDds, textureSelected);
     menu.SetEnabled(Command::PutPictureOnModel,
         ready && hasPackage && !session.package->isLittleEndian && modelPreview.IsActive() && resource &&
             resource->GetResourceType() == kCMResourceType_Geometry);
