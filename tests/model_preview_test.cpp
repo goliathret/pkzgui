@@ -572,12 +572,7 @@ namespace
             return found;
         }
 
-        size_t CountColor(unsigned framebuffer, bool green)
-        {
-            return CountColor(framebuffer, green ? Hue::Green : Hue::Magenta);
-        }
-
-        size_t CountColor(unsigned framebuffer, Hue hue)
+        std::vector<uint8_t> ReadPixels(unsigned framebuffer)
         {
             bindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             GLint attachment, width, height;
@@ -590,6 +585,12 @@ namespace
             std::vector<uint8_t> rgba(size_t(width) * height * 4);
             glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
             bindFramebuffer(GL_READ_FRAMEBUFFER, callerFramebuffers[1]);
+            return rgba;
+        }
+
+        size_t CountColor(unsigned framebuffer, Hue hue)
+        {
+            const auto rgba = ReadPixels(framebuffer);
             size_t count = 0;
             for (size_t i = 0; i < rgba.size(); i += 4)
             {
@@ -689,11 +690,8 @@ namespace
         glColorMask(GL_FALSE, GL_TRUE, GL_FALSE, GL_TRUE);
         gl.BindCallerFramebuffers();
         gl.Draw(preview);
-        gl.bindFramebuffer(GL_READ_FRAMEBUFFER, modelFramebuffer);
-        std::array<unsigned char, 4> pixel{};
-        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        const auto pixel = gl.ReadPixels(modelFramebuffer);
         Check(pixel[0] == 255 && pixel[1] == 0, "Idle preview was rendered again");
-        gl.bindFramebuffer(GL_READ_FRAMEBUFFER, gl.callerFramebuffers[1]);
 
         ImGui::GetIO().DisplaySize = ImVec2(800, 600);
         gl.Draw(preview);
@@ -738,8 +736,8 @@ namespace
         gl.Draw(preview);
         const unsigned framebuffer = gl.PreviewFramebuffer();
         Check(framebuffer != 0, "Textured preview has no framebuffer");
-        const auto greenPixels = [&] { return gl.CountColor(framebuffer, true); };
-        const auto magentaPixels = [&] { return gl.CountColor(framebuffer, false); };
+        const auto greenPixels = [&] { return gl.CountColor(framebuffer, Hue::Green); };
+        const auto magentaPixels = [&] { return gl.CountColor(framebuffer, Hue::Magenta); };
         Check(greenPixels() > 100, "Package texture missing, UV not uploaded, or non-opacity alpha discarded the mesh");
 
         const auto dir = std::filesystem::temp_directory_path() / "pkzgui-model-preview-test";
@@ -846,21 +844,6 @@ namespace
         std::filesystem::remove_all(dir);
     }
 
-    std::vector<uint8_t> PreviewPixels(GLHarness& gl)
-    {
-        const GLStateGuard saved;
-        gl.bindFramebuffer(GL_READ_FRAMEBUFFER, gl.PreviewFramebuffer());
-        GLint attachment, width, height;
-        Proc<void (*)(unsigned, unsigned, unsigned, int*)>("glGetFramebufferAttachmentParameteriv")(
-            GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, kAttachmentObjectName, &attachment);
-        glBindTexture(GL_TEXTURE_2D, attachment);
-        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
-        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
-        std::vector<uint8_t> pixels(size_t(width) * height * 4);
-        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-        return pixels;
-    }
-
     void CameraInputTests(GLHarness& gl)
     {
         auto& io = ImGui::GetIO();
@@ -869,7 +852,7 @@ namespace
         ModelPreview preview;
         preview.Update(session);
         gl.Draw(preview);
-        const auto original = PreviewPixels(gl);
+        const auto original = gl.ReadPixels(gl.PreviewFramebuffer());
         io.AddMousePosEvent(160, 150);
         gl.Draw(preview);
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
@@ -878,7 +861,7 @@ namespace
         gl.Draw(preview);
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
         gl.Draw(preview);
-        const auto rotated = PreviewPixels(gl);
+        const auto rotated = gl.ReadPixels(gl.PreviewFramebuffer());
         Check(rotated != original, "Dragging the canvas did not rotate the camera");
 
         io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
@@ -887,22 +870,22 @@ namespace
         gl.Draw(preview);
         io.AddMouseButtonEvent(ImGuiMouseButton_Right, false);
         gl.Draw(preview);
-        const auto panned = PreviewPixels(gl);
+        const auto panned = gl.ReadPixels(gl.PreviewFramebuffer());
         Check(panned != rotated, "Right-button dragging did not pan the view");
 
         ++session.revision;
         preview.Update(session);
         gl.Draw(preview);
-        Check(PreviewPixels(gl) == panned, "Refreshing the same model lost the camera's pan or rotation");
+        Check(gl.ReadPixels(gl.PreviewFramebuffer()) == panned, "Refreshing the same model lost the camera's pan or rotation");
         io.AddMouseWheelEvent(0, 0.25f);
         gl.Draw(preview);
-        Check(PreviewPixels(gl) != panned, "Fractional wheel input did not refresh the preview");
+        Check(gl.ReadPixels(gl.PreviewFramebuffer()) != panned, "Fractional wheel input did not refresh the preview");
 
         io.AddKeyEvent(ImGuiKey_Home, true);
         gl.Draw(preview);
         io.AddKeyEvent(ImGuiKey_Home, false);
         gl.Draw(preview);
-        Check(PreviewPixels(gl) == original, "Home did not restore the initial model view");
+        Check(gl.ReadPixels(gl.PreviewFramebuffer()) == original, "Home did not restore the initial model view");
 
         io.AddMousePosEvent(160, 150);
         gl.Draw(preview);
@@ -912,7 +895,7 @@ namespace
         gl.Draw(preview);
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
         gl.Draw(preview);
-        Check(PreviewPixels(gl) != original, "A rotation drag stopped when crossing the model HUD");
+        Check(gl.ReadPixels(gl.PreviewFramebuffer()) != original, "A rotation drag stopped when crossing the model HUD");
         io.AddMousePosEvent(160, 150);
         gl.Draw(preview);
         io.AddKeyEvent(ImGuiKey_Home, true);
@@ -929,7 +912,7 @@ namespace
         gl.Draw(preview);
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
         gl.Draw(preview);
-        Check(PreviewPixels(gl) == original, "Dragging over the model HUD moved the camera");
+        Check(gl.ReadPixels(gl.PreviewFramebuffer()) == original, "Dragging over the model HUD moved the camera");
         io.AddMousePosEvent(-100, -100);
         gl.Draw(preview);
         preview.Clear();
@@ -942,11 +925,11 @@ namespace
         preview.Update(session);
         preview.SelectEnvironmentPart(2);
         gl.Draw(preview);
-        Check(gl.CountColor(gl.PreviewFramebuffer(), true) > 100,
+        Check(gl.CountColor(gl.PreviewFramebuffer(), Hue::Green) > 100,
               "Environment object did not render with its material texture");
         preview.SelectEnvironmentPart(1);
         gl.Draw(preview);
-        Check(gl.CountColor(gl.PreviewFramebuffer(), true) > 100,
+        Check(gl.CountColor(gl.PreviewFramebuffer(), Hue::Green) > 100,
               "Baked material group did not render with its texture");
         preview.Clear();
     }
@@ -1040,7 +1023,7 @@ namespace
             Check(maxSamples < 2 || maxSamples <= limit || MultisampleSupport::rejected > 0,
                 "MSAA fallback was not exercised");
             const unsigned framebuffer = gl.PreviewFramebuffer();
-            Check(framebuffer != 0 && gl.CountColor(framebuffer, true) > 100,
+            Check(framebuffer != 0 && gl.CountColor(framebuffer, Hue::Green) > 100,
                 "MSAA fallback did not render the textured model");
             if (!limit)
             {
