@@ -5,10 +5,7 @@ Supported Games
 - Spider-Man: Edge Of Time — X360
 - Spider-Man: Shattered Dimension — Windows
 - The Amazing Spider-Man — Windows
-- The Amazing Spider-Man 2 — Windows and Xbox 360
-
-Xbox 360 TASM2 packages use the original `Streams2.dat` alongside the PKZ for streamed audio.
-Texture replacements in these packages use the original dimensions.
+- The Amazing Spider-Man 2 — Windows
 
 Supported Features
 - Audio and Animation Playback
