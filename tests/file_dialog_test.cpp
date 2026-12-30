@@ -1,5 +1,6 @@
 #include "platform/platform.h"
 #include "package/package_session.h"
+#include "check.h"
 #include <nfd.h>
 #include <cstdlib>
 #include <cstring>
@@ -13,11 +14,6 @@ namespace
     bool supplyPath = true;
     int freed = 0;
     std::string chosenPath = "C:/packages/caf\xC3\xA9.pkz";
-
-    void Check(bool condition, const char* message)
-    {
-        if (!condition) throw std::runtime_error(message);
-    }
 
     nfdresult_t Choose(nfdu8char_t** outPath)
     {

@@ -4,6 +4,7 @@
 #include "platform/platform.h"
 #include "Package/PKPackageBuilder.h"
 #include "package/string_table.h"
+#include "check.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -12,12 +13,6 @@
 
 namespace
 {
-    void Check(bool condition, const char* message)
-    {
-        if (!condition)
-            throw std::runtime_error(message);
-    }
-
     void FinishLoad(PackageSession& session)
     {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);

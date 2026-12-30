@@ -1,16 +1,10 @@
 #include "audio/audio.h"
 #include "platform/platform.h"
+#include "check.h"
 #include <iostream>
-#include <stdexcept>
 
 namespace
 {
-    void Check(bool ok, const char* message)
-    {
-        if (!ok)
-            throw std::runtime_error(message);
-    }
-
     void Put16(std::vector<uint8_t>& bytes, size_t at, uint16_t value)
     {
         bytes[at] = uint8_t(value >> 8);
@@ -57,16 +51,7 @@ namespace
         Check(wave[36] == 34 && wave[37] == 0 && wave[76] == 3 && wave[80] == 1 && wave[82] == 3, "WAV extension/payload wrong");
 
         session.package->rootChunks[0].data.pop_back();
-        bool rejected = false;
-        try
-        {
-            SelectedAudioSample(session);
-        }
-        catch (const std::exception&)
-        {
-            rejected = true;
-        }
-        Check(rejected, "Truncated audio accepted");
+        Check(Throws([&] { SelectedAudioSample(session); }), "Truncated audio accepted");
     }
 
     void CutsceneTests()

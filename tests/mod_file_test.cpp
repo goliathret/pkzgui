@@ -4,18 +4,13 @@
 #include "platform/platform.h"
 #include "tests/mod_pack_fixture.h"
 #include "Resource/ResourceHeader.h"
+#include "check.h"
 #include <iostream>
 #include <thread>
 
 namespace
 {
     using Kind = ModFileContents::Kind;
-
-    void Check(bool ok, const char* message)
-    {
-        if (!ok)
-            throw std::runtime_error(message);
-    }
 
     std::vector<uint8_t> Wasm()
     {

@@ -1,13 +1,8 @@
 #include "package/package_search.h"
 #include "Resource/ResourceHeader.h"
+#include "check.h"
 #include <cstdio>
-#include <stdexcept>
 
-void Check(bool condition, const char* message)
-{
-    if (!condition)
-        throw std::runtime_error(message);
-}
 int main()
 {
     try

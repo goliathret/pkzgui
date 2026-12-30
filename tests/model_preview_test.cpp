@@ -6,35 +6,15 @@
 #include "BaseUtils/BUPng.h"
 #include "Resource/TextureUsage.h"
 #include "imgui.h"
+#include "check.h"
 #include <array>
 #include <cstdio>
 #include <cstring>
 #include <set>
-#include <stdexcept>
 
 namespace
 {
     constexpr GLenum kAttachmentObjectName = 0x8CD1;
-
-    void Check(bool ok, const char* message)
-    {
-        if (!ok)
-            throw std::runtime_error(message);
-    }
-
-    template<typename Function>
-    bool Throws(Function&& function)
-    {
-        try
-        {
-            function();
-        }
-        catch (const std::exception&)
-        {
-            return true;
-        }
-        return false;
-    }
 
     void PutBE32(std::vector<uint8_t>& bytes, size_t at, uint32_t value)
     {

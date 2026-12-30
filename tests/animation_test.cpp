@@ -2,35 +2,18 @@
 #include "animation/rig_match.h"
 #include "model/glb_export.h"
 #include "model/skin_view.h"
+#include "check.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <stdexcept>
 
 namespace
 {
-void Check(bool condition, const char* message)
-{
-    if (!condition)
-        throw std::runtime_error(message);
-}
 bool Near(float a, float b)
 {
     return std::abs(a - b) < .002f;
-}
-template <class Function> bool Rejects(Function function)
-{
-    try
-    {
-        function();
-    }
-    catch (const std::exception&)
-    {
-        return true;
-    }
-    return false;
 }
 RZHierarchy Rig()
 {
@@ -54,7 +37,7 @@ void PreviewPlacement()
     for (int i = 0; i < 16; ++i)
         Check(Near(identity.m[i / 4][i % 4], i % 5 == 0 ? 1.f : 0.f), "Root transform inverse is incorrect");
     transform.scale[1] = 0;
-    Check(Rejects([&] { transform.InverseMatrix(); }), "Singular root alignment was accepted");
+    Check(Throws([&] { transform.InverseMatrix(); }), "Singular root alignment was accepted");
 
     auto rig = Rig();
     rig.bones.resize(2);

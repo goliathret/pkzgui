@@ -1,30 +1,11 @@
 #include "texture/texture.h"
 #include "platform/platform.h"
 #include "BaseUtils/BUPng.h"
+#include "check.h"
 #include <iostream>
 
 namespace
 {
-    void Check(bool ok, const char* message)
-    {
-        if (!ok)
-            throw std::runtime_error(message);
-    }
-
-    template<typename Function>
-    bool Throws(Function&& function)
-    {
-        try
-        {
-            function();
-        }
-        catch (const std::exception&)
-        {
-            return true;
-        }
-        return false;
-    }
-
     PKPackage BuildFixture()
     {
         const std::vector<uint8_t> pixels(16 * 16 * 4, 255);

@@ -3,31 +3,12 @@
 #include "platform/platform.h"
 #include "BaseUtils/BUPng.h"
 #include "tests/model_picture_fixture.h"
+#include "check.h"
 #include <cstdio>
 #include <iostream>
 
 namespace
 {
-    void Check(bool ok, const char* message)
-    {
-        if (!ok)
-            throw std::runtime_error(message);
-    }
-
-    template<typename Function>
-    bool Throws(Function&& function)
-    {
-        try
-        {
-            function();
-        }
-        catch (const std::exception&)
-        {
-            return true;
-        }
-        return false;
-    }
-
     const CMChunk* Resource(const PackageSession& session, const std::string& name)
     {
         return session.package->FindChunkIf([&](const CMChunk& chunk) {
