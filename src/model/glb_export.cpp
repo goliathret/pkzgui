@@ -126,6 +126,12 @@ namespace
         }
     }
 
+    constexpr int kUnsignedShort = 5123;
+    constexpr int kUnsignedInt = 5125;
+    constexpr int kFloat = 5126;
+    constexpr int kArrayBuffer = 34962;
+    constexpr int kElementArrayBuffer = 34963;
+
     struct Bin
     {
         std::vector<uint8_t> bytes;
@@ -157,7 +163,6 @@ namespace
 
     struct Accessor
     {
-        int index = -1;
         size_t offset = 0;
         size_t count = 0;
         size_t byteLength = 0;
@@ -176,19 +181,19 @@ namespace
         std::vector<std::string> meshPrimJson;
         std::vector<std::string> nodeJson;
 
-        Accessor& AddAccessor(size_t offset, size_t count, size_t strideBytes, int componentType,
-            const std::string& type, int target = 0)
+        template <typename T>
+        int AddArray(const T* data, size_t count, size_t components, int componentType, const std::string& type,
+            int target = 0)
         {
             Accessor a;
-            a.index = int(accessors.size());
-            a.offset = offset;
+            a.offset = bin.Append(data, count * components);
             a.count = count;
-            a.byteLength = count * strideBytes;
+            a.byteLength = count * components * sizeof(T);
             a.componentType = componentType;
             a.type = type;
             a.target = target;
             accessors.push_back(a);
-            return accessors.back();
+            return int(accessors.size() - 1);
         }
     };
 
@@ -236,32 +241,25 @@ namespace
         WriteFile(std::filesystem::u8path(path), out);
     }
 
-    bool TryReadInfluences(const RZGeometrySkin* skin, size_t meshIndex, size_t vertexCount,
+    void ReadInfluences(const RZGeometrySkin* skin, size_t meshIndex, size_t vertexCount,
         size_t boneCount, std::vector<uint16_t>& joints, std::vector<float>& weights)
     {
-        auto rigid = [&]() {
-            joints.assign(vertexCount * 4, 0);
-            weights.assign(vertexCount * 4, 0.f);
-            for (size_t v = 0; v < vertexCount; ++v)
-                weights[v * 4] = 1.f;
-            };
-        rigid();
-
-        if (!skin || meshIndex >= skin->meshes.size())
-            return false;
-        const auto& inf = skin->meshes[meshIndex];
-        if (inf.size() < vertexCount)
-            return false;
-
         joints.assign(vertexCount * 4, 0);
         weights.assign(vertexCount * 4, 0.f);
+        const bool skinned = skin && meshIndex < skin->meshes.size() && skin->meshes[meshIndex].size() >= vertexCount;
         for (size_t v = 0; v < vertexCount; ++v)
         {
+            if (!skinned)
+            {
+                weights[v * 4] = 1.f;
+                continue;
+            }
+            const auto& influence = skin->meshes[meshIndex][v];
             float sum = 0.f;
             for (size_t i = 0; i < 4; ++i)
             {
-                const float w = inf[v].weights[i];
-                const uint32_t bone = inf[v].bones[i];
+                const float w = influence.weights[i];
+                const uint32_t bone = influence.bones[i];
                 if (!(w > 0.f) || bone >= boneCount)
                     continue;
                 joints[v * 4 + i] = uint16_t(bone);
@@ -276,7 +274,6 @@ namespace
             else
                 weights[v * 4] = 1.f;
         }
-        return true;
     }
 
 }
@@ -388,8 +385,7 @@ static void WriteGeometryGlb(const std::string& path,
                 pmax[k] = std::max(pmax[k], x);
             }
         }
-        const size_t posOff = b.bin.Append(mesh.positions.data(), vc * 3);
-        const int posAccIdx = b.AddAccessor(posOff, vc, 12, 5126, "VEC3", 34962).index;
+        const int posAccIdx = b.AddArray(mesh.positions.data(), vc, 3, kFloat, "VEC3", kArrayBuffer);
         {
             Accessor& pa = b.accessors[posAccIdx];
             pa.hasMinMax = true;
@@ -413,8 +409,7 @@ static void WriteGeometryGlb(const std::string& path,
                     normals[v + 1] = 1.f;
                 }
             }
-            const size_t off = b.bin.Append(normals.data(), normals.size());
-            normAccIndex = b.AddAccessor(off, vc, 12, 5126, "VEC3", 34962).index;
+            normAccIndex = b.AddArray(normals.data(), vc, 3, kFloat, "VEC3", kArrayBuffer);
         }
 
         int uvAccIndex = -1;
@@ -427,8 +422,7 @@ static void WriteGeometryGlb(const std::string& path,
                 uvs[v * 2 + 0] = mesh.texcoords[v * 2 + 0] / div;
                 uvs[v * 2 + 1] = mesh.texcoords[v * 2 + 1] / div;
             }
-            const size_t off = b.bin.Append(uvs.data(), uvs.size());
-            uvAccIndex = b.AddAccessor(off, vc, 8, 5126, "VEC2", 34962).index;
+            uvAccIndex = b.AddArray(uvs.data(), vc, 2, kFloat, "VEC2", kArrayBuffer);
         }
 
         int jointsAcc = -1, weightsAcc = -1;
@@ -436,15 +430,13 @@ static void WriteGeometryGlb(const std::string& path,
         {
             std::vector<uint16_t> joints;
             std::vector<float> weights;
-            TryReadInfluences(skin, mi, vc, skeleton->bones.size(), joints, weights);
-            const size_t jOff = b.bin.Append(joints.data(), joints.size());
-            jointsAcc = b.AddAccessor(jOff, vc, 8, 5123, "VEC4", 34962).index;
-            const size_t wOff = b.bin.Append(weights.data(), weights.size());
-            weightsAcc = b.AddAccessor(wOff, vc, 16, 5126, "VEC4", 34962).index;
+            ReadInfluences(skin, mi, vc, skeleton->bones.size(), joints, weights);
+            jointsAcc = b.AddArray(joints.data(), vc, 4, kUnsignedShort, "VEC4", kArrayBuffer);
+            weightsAcc = b.AddArray(weights.data(), vc, 4, kFloat, "VEC4", kArrayBuffer);
         }
 
-        const size_t iOff = b.bin.Append(mesh.indices.data(), mesh.indices.size());
-        const int idxAcc = b.AddAccessor(iOff, mesh.indices.size(), 4, 5125, "SCALAR", 34963).index;
+        const int idxAcc = b.AddArray(mesh.indices.data(), mesh.indices.size(), 1, kUnsignedInt, "SCALAR",
+            kElementArrayBuffer);
 
         const int matIdx = mesh.material < b.materialJson.size() ? int(mesh.material) : 0;
         std::ostringstream pj;
@@ -494,16 +486,10 @@ static void WriteGeometryGlb(const std::string& path,
             nj += ",\"children\":" + JsonList(children[i]) + '}';
         }
 
-        std::vector<float> ibm(nb * 16);
-        for (size_t i = 0; i < nb; ++i)
-        {
-            const BUMatrix& inv = skeleton->bones[i].inverseBind;
-            for (int r = 0; r < 4; ++r)
-                for (int c = 0; c < 4; ++c)
-                    ibm[i * 16 + r * 4 + c] = inv.m[r][c];
-        }
-        const size_t ibmOff = b.bin.Append(ibm.data(), ibm.size());
-        inverseBindAccessor = b.AddAccessor(ibmOff, nb, 64, 5126, "MAT4").index;
+        std::vector<BUMatrix> inverseBinds;
+        for (const auto& bone : skeleton->bones)
+            inverseBinds.push_back(bone.inverseBind);
+        inverseBindAccessor = b.AddArray(&inverseBinds[0].m[0][0], nb, 16, kFloat, "MAT4");
 
         sceneRoots.push_back(int(nb));
         b.nodeJson.push_back("{\"name\":" + JsonString(geometry.name.empty() ? "mesh" : geometry.name) +
@@ -555,8 +541,7 @@ static void WriteGeometryGlb(const std::string& path,
             }
         }
 
-        const size_t timeOff = b.bin.Append(times.data(), times.size());
-        const int timeAcc = b.AddAccessor(timeOff, times.size(), 4, 5126, "SCALAR").index;
+        const int timeAcc = b.AddArray(times.data(), times.size(), 1, kFloat, "SCALAR");
         b.accessors[timeAcc].hasMinMax = true;
         b.accessors[timeAcc].min3[0] = times.front();
         b.accessors[timeAcc].max3[0] = times.back();
@@ -564,22 +549,15 @@ static void WriteGeometryGlb(const std::string& path,
         std::vector<std::string> channels, samplers;
         for (size_t i = 0; i < nb; ++i)
         {
-            const size_t tOff = b.bin.Append(keys[i].translation.data(), keys[i].translation.size());
-            const int tAcc = b.AddAccessor(tOff, size_t(frameCount), 12, 5126, "VEC3").index;
-            const size_t rOff = b.bin.Append(keys[i].rotation.data(), keys[i].rotation.size());
-            const int rAcc = b.AddAccessor(rOff, size_t(frameCount), 16, 5126, "VEC4").index;
-            const size_t sOff = b.bin.Append(keys[i].scale.data(), keys[i].scale.size());
-            const int sAcc = b.AddAccessor(sOff, size_t(frameCount), 12, 5126, "VEC3").index;
-
             auto addChan = [&](const char* path, int output) {
                 channels.push_back("{\"sampler\":" + std::to_string(samplers.size()) + ",\"target\":{\"node\":" +
                     std::to_string(i) + ",\"path\":\"" + path + "\"}}");
                 samplers.push_back("{\"input\":" + std::to_string(timeAcc) + ",\"output\":" + std::to_string(output) +
                     ",\"interpolation\":\"LINEAR\"}");
                 };
-            addChan("translation", tAcc);
-            addChan("rotation", rAcc);
-            addChan("scale", sAcc);
+            addChan("translation", b.AddArray(keys[i].translation.data(), times.size(), 3, kFloat, "VEC3"));
+            addChan("rotation", b.AddArray(keys[i].rotation.data(), times.size(), 4, kFloat, "VEC4"));
+            addChan("scale", b.AddArray(keys[i].scale.data(), times.size(), 3, kFloat, "VEC3"));
         }
         animation = "{\"name\":" + JsonString(clip->name) + ",\"samplers\":" + JsonList(samplers) + ",\"channels\":" +
             JsonList(channels) + '}';
