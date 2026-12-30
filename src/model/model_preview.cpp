@@ -1,5 +1,6 @@
 ﻿#include "model/model_preview.h"
 #include "model/glb_export.h"
+#include "package/package_layout.h"
 #include "platform/platform.h"
 #include "render/gl.h"
 #include "texture/texture.h"
@@ -282,10 +283,7 @@ void ModelPreview::LoadHierarchy(const PKPackage& package, const CMChunkResource
 
 void ModelPreview::LoadAnimationPreview(const PKPackage& package, const CMChunkResourceHeader& resource)
 {
-    const auto* chunk = package.FindChunkIf([&](const CMChunk& node) {
-        const auto* raw = node.GetMaskedID() == GenSub_Resource ? node.FindChild(GenSub_ResourceHeader) : nullptr;
-        return raw && CMChunkResourceHeader(*raw).IsSameResource(resource);
-    });
+    const auto* chunk = FindLibraryResource(package, resource);
     if (!chunk)
         throw std::runtime_error("Animation resource header could not be found.");
     auto clip = RZHAnim::Load(package, *chunk, RZHAnim::LoadMode::Metadata);
