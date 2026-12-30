@@ -41,6 +41,8 @@ public:
     bool IsPackageOpen(const std::string& path) const;
 
 private:
+    enum class DependencyDialog { None, Scene, References };
+
     struct PaneSizes
     {
         float chunksWidth = 280.0f;
@@ -99,7 +101,6 @@ private:
     void NavigateAssetLink();
     void OpenAssetLink(const PKPackage& package, const CMChunk& chunk);
     std::vector<MissingResource> MissingAssetReferences() const;
-    void OpenDependencyDialog(bool cutscene);
     void CloseDependencyDialog();
 
     void PrepareFrame();
@@ -144,8 +145,7 @@ private:
     bool focusIncomingPackage = true;
     bool packageListChanged = false;
     bool revealFocusedPackage = false;
-    bool sceneDependencyDialog = false;
-    bool referenceDependencyDialog = false;
+    DependencyDialog dependencyDialog = DependencyDialog::None;
     std::optional<SelectionKey> pendingAssetLink;
     std::optional<RZParamGraph> paramGraph;
     const CMChunk* shownGraph = nullptr;

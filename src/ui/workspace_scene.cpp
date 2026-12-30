@@ -7,41 +7,36 @@ void Workspace::PlayCutscene()
         scenePreview.PlayScene(player, audio);
         return;
     }
-    OpenDependencyDialog(true);
-}
-
-void Workspace::OpenDependencyDialog(bool cutscene)
-{
-    sceneDependencyDialog = cutscene;
-    referenceDependencyDialog = !cutscene;
+    dependencyDialog = DependencyDialog::Scene;
 }
 
 void Workspace::CloseDependencyDialog()
 {
-    sceneDependencyDialog = referenceDependencyDialog = false;
+    dependencyDialog = DependencyDialog::None;
     ImGui::CloseCurrentPopup();
 }
 
 void Workspace::DrawDependencyDialog()
 {
-    if (!sceneDependencyDialog && !referenceDependencyDialog)
+    if (dependencyDialog == DependencyDialog::None)
         return;
-    const char* popup = referenceDependencyDialog ? "Load asset packages" : "Load cutscene packages";
+    const bool references = dependencyDialog == DependencyDialog::References;
+    const char* popup = references ? "Load asset packages" : "Load cutscene packages";
     ImGui::OpenPopup(popup);
     if (!ImGui::BeginPopupModal(popup, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
 
-    const auto needs = referenceDependencyDialog ? MissingAssetReferences() : scenePreview.MissingResources();
+    const auto needs = references ? MissingAssetReferences() : scenePreview.MissingResources();
     const bool loading = incomingPackage.IsLoading();
     bool play = false;
-    if (needs.empty() && !loading && session.error.empty() && (referenceDependencyDialog || scenePreview.Error().empty()))
+    if (needs.empty() && !loading && session.error.empty() && (references || scenePreview.Error().empty()))
     {
-        play = sceneDependencyDialog;
+        play = !references;
         CloseDependencyDialog();
     }
     else
     {
-        if (referenceDependencyDialog)
+        if (references)
             ImGui::Text("%zu references have no match in the open packages.", needs.size());
         else
             ImGui::Text("%zu cutscene assets have no match in the open packages.", needs.size());
@@ -57,13 +52,13 @@ void Workspace::DrawDependencyDialog()
                 ImGui::Text("%s %s", need.label.c_str(), HexString(need.crc).c_str());
             ImGui::TreePop();
         }
-        if (sceneDependencyDialog && ImGui::Button("Play with loaded assets"))
+        if (!references && ImGui::Button("Play with loaded assets"))
         {
             play = true;
             CloseDependencyDialog();
         }
         ImGui::EndDisabled();
-        if (sceneDependencyDialog)
+        if (dependencyDialog == DependencyDialog::Scene)
             ImGui::SameLine();
         if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
             CloseDependencyDialog();

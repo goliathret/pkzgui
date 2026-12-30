@@ -152,7 +152,7 @@ void Workspace::DrawAssetReferences()
         return;
     }
     if (unresolved && ImGui::SmallButton("Open another package..."))
-        OpenDependencyDialog(false);
+        dependencyDialog = DependencyDialog::References;
     const float height = std::min(9.f, float(assetReferences.size()) + 1.f) * ImGui::GetTextLineHeightWithSpacing();
     if (!ImGui::BeginTable("Asset reference table", 2, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg, ImVec2(0, height)))
         return;

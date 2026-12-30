@@ -388,7 +388,7 @@ void Workspace::DrawResourcePanel()
         if (modelPreview.HasMissingBaseTextures() && ImGui::SmallButton("Load texture package..."))
         {
             modelPreview.SetTextured(true);
-            OpenDependencyDialog(false);
+            dependencyDialog = DependencyDialog::References;
         }
         modelPreview.Draw();
     }

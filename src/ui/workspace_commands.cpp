@@ -51,7 +51,7 @@ bool Workspace::IsBusy() const
 
 bool Workspace::IsReady() const
 {
-    return !IsBusy() && !replacement && !modelPicture && !extractCounts && !sceneDependencyDialog && !referenceDependencyDialog && session.error.empty();
+    return !IsBusy() && !replacement && !modelPicture && !extractCounts && dependencyDialog == DependencyDialog::None && session.error.empty();
 }
 
 void Workspace::Execute(Command command)
