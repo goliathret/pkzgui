@@ -29,13 +29,8 @@ public:
         float rotation = 0;
         float pivotX = 0;
         float pivotY = 0;
-        float cornerColors[16]{};
         uint32_t textureCRC = 0;
         float uv[8]{};
-        float maskUv[8]{};
-        uint32_t textureId3 = 0;
-        uint32_t maskTextureId = 0;
-        uint32_t flags = 0;
         unsigned int glTexture = 0;
         uint32_t textureWidth = 0;
         uint32_t textureHeight = 0;
@@ -49,7 +44,6 @@ private:
     SelectionKey shown;
     std::vector<const PKPackage*> dependencies;
     bool active = false;
-    std::string name;
     std::string error;
     std::vector<Window2D> windows;
 };

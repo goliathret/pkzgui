@@ -26,9 +26,7 @@ namespace
         window.y = header->Read<float>(at);
         window.width = header->Read<float>(at);
         window.height = header->Read<float>(at);
-        at = 52;
-        for (auto& color : window.cornerColors)
-            color = header->Read<float>(at);
+        at = 116;
         window.rotation = header->Read<float>(at);
         window.pivotX = header->Read<float>(at);
         window.pivotY = header->Read<float>(at);
@@ -37,11 +35,6 @@ namespace
         window.textureCRC = quad->Read<uint32_t>(at);
         for (auto& uv : window.uv)
             uv = quad->Read<float>(at);
-        for (auto& uv : window.maskUv)
-            uv = quad->Read<float>(at);
-        window.textureId3 = quad->Read<uint32_t>(at);
-        window.maskTextureId = quad->Read<uint32_t>(at);
-        window.flags = quad->Read<uint32_t>(at);
         windows.push_back(std::move(window));
     }
 
@@ -70,7 +63,6 @@ void HudPreview::Clear()
     }
     windows.clear();
     active = false;
-    name.clear();
     error.clear();
     shown = {};
 }
@@ -135,7 +127,6 @@ void HudPreview::Update(const PackageSession& session, const std::vector<const P
                           resource->GetResourceType() != kCMResourceType_LegacyHUD))
             return;
         active = true;
-        name = resource->GetName();
         Load(*key.package, *resource, key.chunk);
         if (windows.empty())
             error = "No 2D HUD windows found.";
@@ -154,11 +145,6 @@ void HudPreview::Draw()
     if (!error.empty())
     {
         ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", error.c_str());
-        return;
-    }
-    if (windows.empty())
-    {
-        ImGui::TextDisabled("No 2D windows in this HUD resource.");
         return;
     }
 
