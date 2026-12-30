@@ -1,5 +1,6 @@
 #include "platform/platform.h"
 #include <nfd.h>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -207,6 +208,27 @@ std::string PickFolder(GLFWwindow* parent)
     nfdu8char_t* path = nullptr;
     const nfdresult_t result = NFD_PickFolderU8_With(&path, &args);
     return TakeDialogResult(result, path);
+}
+
+std::filesystem::path ConfigFile(const char* name)
+{
+#ifdef _WIN32
+    const char* appData = std::getenv("APPDATA");
+    if (!appData)
+        return {};
+    return std::filesystem::u8path(appData) / "pkzgui" / name;
+#else
+    const char* home = std::getenv("HOME");
+    if (!home)
+        return {};
+#ifdef __APPLE__
+    return std::filesystem::u8path(home) / "Library" / "Application Support" / "pkzgui" / name;
+#else
+    const char* config = std::getenv("XDG_CONFIG_HOME");
+    const auto root = config ? std::filesystem::u8path(config) : std::filesystem::u8path(home) / ".config";
+    return root / "pkzgui" / name;
+#endif
+#endif
 }
 
 std::filesystem::path ExecutableDirectory()

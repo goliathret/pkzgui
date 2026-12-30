@@ -1,6 +1,7 @@
 #include "app/application.h"
 #include "game/game_launcher.h"
 #include "game/game_session.h"
+#include "platform/platform.h"
 #include "render/gl.h"
 #include "ui/workspace.h"
 #include "pkzgui_font.h"
@@ -8,7 +9,6 @@
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -27,30 +27,9 @@ namespace
         std::fprintf(stderr, "GLFW error %d: %s\n", error, description);
     }
 
-    std::filesystem::path PreferenceFile()
-    {
-#ifdef _WIN32
-        const char* appData = std::getenv("APPDATA");
-        if (!appData)
-            return {};
-        return std::filesystem::u8path(appData) / "pkzgui" / "theme";
-#else
-        const char* home = std::getenv("HOME");
-        if (!home)
-            return {};
-#ifdef __APPLE__
-        return std::filesystem::u8path(home) / "Library" / "Application Support" / "pkzgui" / "theme";
-#else
-        const char* config = std::getenv("XDG_CONFIG_HOME");
-        const auto root = config ? std::filesystem::u8path(config) : std::filesystem::u8path(home) / ".config";
-        return root / "pkzgui" / "theme";
-#endif
-#endif
-    }
-
     bool LoadDarkModePreference()
     {
-        std::ifstream input(PreferenceFile());
+        std::ifstream input(ConfigFile("theme"));
         std::string value;
         input >> value;
         return value == "dark";
@@ -58,7 +37,7 @@ namespace
 
     void SaveDarkModePreference(bool dark)
     {
-        const auto file = PreferenceFile();
+        const auto file = ConfigFile("theme");
         if (file.empty())
             return;
         std::error_code error;

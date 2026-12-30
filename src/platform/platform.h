@@ -38,5 +38,6 @@ std::string PickPackage(GLFWwindow* parent);
 std::string PickPackageDestination(GLFWwindow* parent, const std::string& defaultName);
 std::string PickFolder(GLFWwindow* parent);
 
+std::filesystem::path ConfigFile(const char* name);
 std::filesystem::path ExecutableDirectory();
 int RunProcess(const std::vector<std::filesystem::path>& arguments, std::chrono::seconds timeout);

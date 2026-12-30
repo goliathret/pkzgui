@@ -1,32 +1,11 @@
 #include "game/game_config.h"
-#include <cstdlib>
+#include "platform/platform.h"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 
 namespace
 {
-    std::filesystem::path ConfigPath()
-    {
-#ifdef _WIN32
-        const char* appData = std::getenv("APPDATA");
-        if (!appData)
-            return {};
-        return std::filesystem::u8path(appData) / "pkzgui" / "games.txt";
-#else
-        const char* home = std::getenv("HOME");
-        if (!home)
-            return {};
-#ifdef __APPLE__
-        return std::filesystem::u8path(home) / "Library" / "Application Support" / "pkzgui" / "games.txt";
-#else
-        const char* config = std::getenv("XDG_CONFIG_HOME");
-        const auto root = config ? std::filesystem::u8path(config) : std::filesystem::u8path(home) / ".config";
-        return root / "pkzgui" / "games.txt";
-#endif
-#endif
-    }
-
     std::string PlatformToString(GamePlatform platform)
     {
         switch (platform)
@@ -78,7 +57,7 @@ std::string MakeGameEntryId(const std::string& title, GamePlatform platform, con
 void GameConfig::Load()
 {
     entries.clear();
-    const auto file = ConfigPath();
+    const auto file = ConfigFile("games.txt");
     if (file.empty())
         return;
     std::ifstream input(file);
@@ -110,7 +89,7 @@ void GameConfig::Load()
 
 void GameConfig::Save() const
 {
-    const auto file = ConfigPath();
+    const auto file = ConfigFile("games.txt");
     if (file.empty())
         return;
     std::error_code error;
