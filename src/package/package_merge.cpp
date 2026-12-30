@@ -71,7 +71,7 @@ namespace
                 ++skipped;
                 continue;
             }
-            if (header.GetDataOffset() && header.GetDataOffset() != UINT32_MAX && header.GetDataOffset() != UINT64_MAX)
+            if (HasDataOffset(header.GetDataOffset()))
                 posts.insert(header.GetDataOffset());
             if (const auto* highMips = RZTexture::HighMipsContainer(donor, *resource))
                 posts.insert(highMips->offset);

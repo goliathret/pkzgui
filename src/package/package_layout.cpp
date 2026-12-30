@@ -55,6 +55,11 @@ namespace
     }
 }
 
+bool HasDataOffset(uint64_t offset)
+{
+    return offset && offset != UINT32_MAX && offset != UINT64_MAX;
+}
+
 void RelayoutPackage(PKPackage& package, uint64_t start)
 {
     std::vector<Position> positions;
@@ -79,7 +84,7 @@ void RelayoutPackage(PKPackage& package, uint64_t start)
             continue;
         const CMChunkResourceHeader header(chunk);
         const uint64_t old = header.GetDataOffset();
-        if (!old || old == UINT32_MAX || old == UINT64_MAX)
+        if (!HasDataOffset(old))
             continue;
         const auto target = posts.find(old);
         if (target == posts.end())
@@ -113,8 +118,7 @@ size_t RepairResourceOffsets(PKPackage& package)
         const auto result = locations.emplace(identity(h), chunk.offset);
         if (!result.second)
             result.first->second.reset();
-        if (h.uiDataOffset && h.uiDataOffset != chunk.offset && h.uiDataOffset != UINT32_MAX &&
-            h.uiDataOffset != UINT64_MAX)
+        if (HasDataOffset(h.uiDataOffset) && h.uiDataOffset != chunk.offset)
             repairs.push_back(MoveOffset(*const_cast<CMChunk*>(raw), h, chunk.offset));
     });
     package.ForEachChunk([&](const CMChunk& chunk) {
@@ -124,7 +128,7 @@ size_t RepairResourceOffsets(PKPackage& package)
         if (!raw || raw->data.size() < CMChunkResourceHeader::kSize32)
             return;
         const CMChunkResourceHeader h(*raw);
-        if (!h.uiDataOffset || h.uiDataOffset == UINT32_MAX || h.uiDataOffset == UINT64_MAX)
+        if (!HasDataOffset(h.uiDataOffset))
             return;
         const auto found = locations.find(identity(h));
         if (found != locations.end() && found->second && h.uiDataOffset != *found->second)
