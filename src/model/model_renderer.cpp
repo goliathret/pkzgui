@@ -2,8 +2,10 @@
 #include "render/gl.h"
 #include "texture/texture.h"
 #include <algorithm>
+#include <initializer_list>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -110,6 +112,42 @@ void main() {
         return shader;
     }
 
+    GLuint BuildProgram(const char* vertexBody, const char* fragmentBody,
+        std::initializer_list<std::pair<GLuint, const char*>> attributes, const char* name)
+    {
+        const GLuint vertexShader = BuildShader(GL_VERTEX_SHADER, vertexBody);
+        GLuint fragmentShader = 0;
+        try
+        {
+            fragmentShader = BuildShader(GL_FRAGMENT_SHADER, fragmentBody);
+        }
+        catch (...)
+        {
+            gl3::DeleteShader(vertexShader);
+            throw;
+        }
+
+        const GLuint program = gl3::CreateProgram();
+        gl3::AttachShader(program, vertexShader);
+        gl3::AttachShader(program, fragmentShader);
+        for (const auto& [location, attribute] : attributes)
+            gl3::BindAttribLocation(program, location, attribute);
+        gl3::LinkProgram(program);
+        gl3::DeleteShader(vertexShader);
+        gl3::DeleteShader(fragmentShader);
+
+        GLint linked = 0;
+        gl3::GetProgramiv(program, GL_LINK_STATUS, &linked);
+        if (!linked)
+        {
+            char log[512]{};
+            gl3::GetProgramInfoLog(program, sizeof(log), nullptr, log);
+            gl3::DeleteProgram(program);
+            throw std::runtime_error(std::string(name) + " link: " + log);
+        }
+        return program;
+    }
+
     GLuint UploadBuffer(GLenum target, const void* data, size_t bytes)
     {
         GLuint buffer = 0;
@@ -138,27 +176,7 @@ void ModelRenderer::EnsureGrid()
     if (gridVAO)
         return;
 
-    const GLuint vs = BuildShader(GL_VERTEX_SHADER, kGridVertexShader);
-    GLuint fs = 0;
-    try { fs = BuildShader(GL_FRAGMENT_SHADER, kGridFragmentShader); }
-    catch (...) { gl3::DeleteShader(vs); throw; }
-    gridProgram = gl3::CreateProgram();
-    gl3::AttachShader(gridProgram, vs);
-    gl3::AttachShader(gridProgram, fs);
-    gl3::BindAttribLocation(gridProgram, 0, "aPos");
-    gl3::LinkProgram(gridProgram);
-    gl3::DeleteShader(vs);
-    gl3::DeleteShader(fs);
-    GLint linked = 0;
-    gl3::GetProgramiv(gridProgram, GL_LINK_STATUS, &linked);
-    if (!linked)
-    {
-        char log[512]{};
-        gl3::GetProgramInfoLog(gridProgram, sizeof(log), nullptr, log);
-        gl3::DeleteProgram(gridProgram);
-        gridProgram = 0;
-        throw std::runtime_error(std::string("Grid program link: ") + log);
-    }
+    gridProgram = BuildProgram(kGridVertexShader, kGridFragmentShader, {{kPositionAttribute, "aPos"}}, "Grid program");
 
     const int halfSize = 10;
     const float step = 1.0f;
@@ -476,41 +494,9 @@ void ModelRenderer::Release()
 
 void ModelRenderer::EnsureProgram()
 {
-    if (program)
-        return;
-    const GLuint vertexShader = BuildShader(GL_VERTEX_SHADER, kVertexShader);
-    GLuint fragmentShader = 0;
-    try
-    {
-        fragmentShader = BuildShader(GL_FRAGMENT_SHADER, kFragmentShader);
-    }
-    catch (...)
-    {
-        gl3::DeleteShader(vertexShader);
-        throw;
-    }
-
-    program = gl3::CreateProgram();
-    gl3::AttachShader(program, vertexShader);
-    gl3::AttachShader(program, fragmentShader);
-    gl3::BindAttribLocation(program, kPositionAttribute, "aPos");
-    gl3::BindAttribLocation(program, kNormalAttribute, "aNrm");
-    gl3::BindAttribLocation(program, kTexCoordAttribute, "aUV");
-    gl3::BindAttribLocation(program, kColorAttribute, "aColor");
-    gl3::LinkProgram(program);
-    gl3::DeleteShader(vertexShader);
-    gl3::DeleteShader(fragmentShader);
-
-    GLint linked = 0;
-    gl3::GetProgramiv(program, GL_LINK_STATUS, &linked);
-    if (!linked)
-    {
-        char log[512]{};
-        gl3::GetProgramInfoLog(program, sizeof(log), nullptr, log);
-        gl3::DeleteProgram(program);
-        program = 0;
-        throw std::runtime_error(std::string("Program link: ") + log);
-    }
+    if (!program)
+        program = BuildProgram(kVertexShader, kFragmentShader, {{kPositionAttribute, "aPos"}, {kNormalAttribute, "aNrm"},
+            {kTexCoordAttribute, "aUV"}, {kColorAttribute, "aColor"}}, "Program");
 }
 
 void ModelRenderer::EnsureFramebuffer(int width, int height)
