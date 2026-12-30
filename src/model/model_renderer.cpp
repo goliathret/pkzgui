@@ -1,5 +1,6 @@
 #include "model/model_renderer.h"
 #include "render/gl.h"
+#include "texture/texture.h"
 #include <algorithm>
 #include <stdexcept>
 #include <string>

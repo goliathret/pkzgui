@@ -13,7 +13,6 @@ class ModelRenderer
 {
 public:
     static constexpr size_t kTextureBudget = 128 * 1024 * 1024;
-    static constexpr uint32_t kMaxTextureSize = 4096;
 
     struct Texture
     {

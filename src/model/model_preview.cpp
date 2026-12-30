@@ -952,8 +952,8 @@ unsigned int ModelPreview::MaterialTexture(size_t index)
     try
     {
         const RZTexture texture = RZTexture::Load(*material.texturePackage, *material.packageTexture);
-        if (!texture.desc.Is2D() || texture.desc.width > ModelRenderer::kMaxTextureSize ||
-            texture.desc.height > ModelRenderer::kMaxTextureSize)
+        if (!texture.desc.Is2D() || texture.desc.width > kMaxTextureSize ||
+            texture.desc.height > kMaxTextureSize)
             throw std::runtime_error("Unsupported or oversized material texture.");
         material.texture = renderer.UploadTexture(texture.DecodeLevel0(), texture.desc.width, texture.desc.height,
             info.clamp == 1);

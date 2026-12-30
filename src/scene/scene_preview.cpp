@@ -1,6 +1,7 @@
 #include "scene/scene_preview.h"
 #include "Resource/RZTexture.h"
 #include "Resource/ResourceLookup.h"
+#include "texture/texture.h"
 #include "ui/widgets.h"
 #include "imgui.h"
 #include <algorithm>
@@ -178,7 +179,7 @@ const ModelRenderer::Texture& ScenePreview::Texture(uint32_t crc)
     }
     const auto decoded = RZTexture::Load(*reference->package, reference->header);
     const auto width = decoded.desc.width, height = decoded.desc.height;
-    if (width > ModelRenderer::kMaxTextureSize || height > ModelRenderer::kMaxTextureSize)
+    if (width > kMaxTextureSize || height > kMaxTextureSize)
         throw std::runtime_error("Effect or actor texture exceeds the preview size limit.");
     entry->second = renderer.UploadTexture(decoded.DecodeLevel0(), width, height, particle || trail);
     if (particle || trail)
