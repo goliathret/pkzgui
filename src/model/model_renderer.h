@@ -9,6 +9,8 @@
 
 struct Mat4;
 
+constexpr float kIntegerUvScale = 1024.0f;
+
 Mat4 ViewProjection(const OrbitCamera& camera, float aspect);
 
 class ModelRenderer

@@ -10,6 +10,9 @@
 
 namespace
 {
+constexpr float kMaxFrameWidth = 1920.f;
+constexpr float kMaxFrameHeight = 1200.f;
+
 BUVector3 Position(const BUMatrix& transform)
 {
     return {transform.m[3][0], transform.m[3][1], transform.m[3][2]};
@@ -244,7 +247,7 @@ void ScenePreview::LoadActors()
             for (const auto& mesh : actor.bind.meshes)
             {
                 auto& style = styles.emplace_back();
-                style.uvDivisor = mesh.integerUV ? 1024.f : 1.f;
+                style.uvDivisor = mesh.integerUV ? kIntegerUvScale : 1.f;
                 if (mesh.material >= actor.bind.materials.size())
                     continue;
                 const auto& material = actor.bind.materials[mesh.material];
@@ -338,7 +341,7 @@ void ScenePreview::DrawViewport(bool path)
     }
     const float pixelWidth = size.x * io.DisplayFramebufferScale.x;
     const float pixelHeight = size.y * io.DisplayFramebufferScale.y;
-    const float scale = std::min({1.f, 1920.f / pixelWidth, 1200.f / pixelHeight});
+    const float scale = std::min({1.f, kMaxFrameWidth / pixelWidth, kMaxFrameHeight / pixelHeight});
     const int width = std::max(1, int(pixelWidth * scale)), height = std::max(1, int(pixelHeight * scale));
     if (dirty || !renderer.HasFrame(width, height))
     {

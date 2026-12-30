@@ -221,7 +221,7 @@ private:
     bool cameraPanning = false;
     bool frameOnDraw = true;
     int selectedMaterial = 0;
-    float uvDivisor = 1024.0f;
+    float uvDivisor = kIntegerUvScale;
     bool textured = true; // SHOW TEXTURES BY DEFAULT!! this was driving me crazy :(
     bool twoSided = true;
     bool overlayCollapsed = false;

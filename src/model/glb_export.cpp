@@ -1,5 +1,6 @@
 #include "model/glb_export.h"
 #include "animation/glb_animation.h"
+#include "model/model_renderer.h"
 #include "platform/platform.h"
 #include "BaseUtils/BUPng.h"
 #include <algorithm>
@@ -415,7 +416,7 @@ static void WriteGeometryGlb(const std::string& path,
         int uvAccIndex = -1;
         if (mesh.hasUV && mesh.texcoords.size() >= vc * 2)
         {
-            const float div = mesh.integerUV ? 1024.f : 1.f;
+            const float div = mesh.integerUV ? kIntegerUvScale : 1.f;
             std::vector<float> uvs(vc * 2);
             for (size_t v = 0; v < vc; ++v)
             {
