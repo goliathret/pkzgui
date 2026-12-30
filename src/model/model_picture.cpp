@@ -28,7 +28,7 @@ ModelPictureRequest BeginModelPicture(const PackageSession& session)
     ModelPictureRequest request{*resource};
 
     const auto geometry = RZGeometry::Load(*session.package, *resource);
-    for (size_t i = 0; i < geometry.materials.size(); ++i)
+    for (uint32_t i = 0; i < geometry.materials.size(); ++i)
         if (!RZModelPicture::FindDonors(*session.package, *resource, i).empty())
             request.materials.emplace_back(i, geometry.materials[i].name);
     if (request.materials.empty())

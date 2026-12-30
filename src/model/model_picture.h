@@ -15,7 +15,7 @@ struct ModelPictureRequest
     };
 
     CMChunkResourceHeader model;
-    std::vector<std::pair<size_t, std::string>> materials;
+    std::vector<std::pair<uint32_t, std::string>> materials;
     std::vector<std::pair<CMChunkResourceHeader, std::string>> textures;
     std::string picture;
     int material = 0;
