@@ -156,10 +156,6 @@ namespace
         std::vector<std::string> materialJson;
         std::vector<std::string> meshPrimJson;
         std::vector<std::string> nodeJson;
-        std::vector<int> jointNodeIndices;
-        int skinIndex = -1;
-        int meshNodeIndex = -1;
-        int inverseBindAccessor = -1;
         std::vector<std::string> animJson;
 
         Accessor& AddAccessor(size_t offset, size_t count, size_t strideBytes, int componentType,
@@ -443,13 +439,12 @@ static void WriteGeometryGlb(const std::string& path,
     }
 
     std::vector<int> sceneRoots;
+    int inverseBindAccessor = -1;
     if (skeleton && !skeleton->bones.empty())
     {
         const size_t nb = skeleton->bones.size();
-        b.jointNodeIndices.resize(nb);
         for (size_t i = 0; i < nb; ++i)
         {
-            b.jointNodeIndices[i] = int(b.nodeJson.size());
             std::ostringstream nj;
             nj << "{\"name\":" << JsonString(skeleton->bones[i].name.empty()
                 ? ("bone_" + std::to_string(i))
@@ -494,17 +489,11 @@ static void WriteGeometryGlb(const std::string& path,
                     ibm[i * 16 + r * 4 + c] = inv.m[r][c];
         }
         const size_t ibmOff = b.bin.Append(ibm.data(), ibm.size());
-        b.inverseBindAccessor = b.AddAccessor(ibmOff, nb, 64, 5126, "MAT4").index;
+        inverseBindAccessor = b.AddAccessor(ibmOff, nb, 64, 5126, "MAT4").index;
 
-        b.meshNodeIndex = int(b.nodeJson.size());
-        {
-            std::ostringstream nj;
-            nj << "{\"name\":" << JsonString(geometry.name.empty() ? "mesh" : geometry.name)
-                << ",\"mesh\":0,\"skin\":0}";
-            b.nodeJson.push_back(nj.str());
-        }
-        sceneRoots.push_back(b.meshNodeIndex);
-        b.skinIndex = 0;
+        sceneRoots.push_back(int(nb));
+        b.nodeJson.push_back("{\"name\":" + JsonString(geometry.name.empty() ? "mesh" : geometry.name) +
+            ",\"mesh\":0,\"skin\":0}");
     }
     else if (!nodes.empty())
     {
@@ -523,11 +512,8 @@ static void WriteGeometryGlb(const std::string& path,
     }
     else
     {
-        b.meshNodeIndex = int(b.nodeJson.size());
-        std::ostringstream nj;
-        nj << "{\"name\":" << JsonString(geometry.name.empty() ? "mesh" : geometry.name) << ",\"mesh\":0}";
-        b.nodeJson.push_back(nj.str());
-        sceneRoots.push_back(b.meshNodeIndex);
+        sceneRoots.push_back(0);
+        b.nodeJson.push_back("{\"name\":" + JsonString(geometry.name.empty() ? "mesh" : geometry.name) + ",\"mesh\":0}");
     }
 
     if (clip && skeleton && !skeleton->bones.empty() && sampleHz > 0.f && clip->info.duration > 0.f)
@@ -610,7 +596,7 @@ static void WriteGeometryGlb(const std::string& path,
                 samplers << "{\"input\":" << input << ",\"output\":" << output
                     << ",\"interpolation\":\"LINEAR\"}";
                 channels << "{\"sampler\":" << samplerIdx << ",\"target\":{\"node\":"
-                    << b.jointNodeIndices[i] << ",\"path\":\"" << path << "\"}}";
+                    << i << ",\"path\":\"" << path << "\"}}";
                 ++samplerIdx;
                 };
             addChan("translation", timeAcc, tAcc);
@@ -767,17 +753,17 @@ static void WriteGeometryGlb(const std::string& path,
         root << ",\"images\":" << images.str();
         root << ",\"textures\":" << texs.str();
     }
-    if (b.skinIndex >= 0 && skeleton)
+    if (inverseBindAccessor >= 0)
     {
         root << ",\"skins\":[{\"joints\":[";
-        for (size_t i = 0; i < b.jointNodeIndices.size(); ++i)
+        for (size_t i = 0; i < skeleton->bones.size(); ++i)
         {
             if (i)
                 root << ',';
-            root << b.jointNodeIndices[i];
+            root << i;
         }
-        root << "],\"inverseBindMatrices\":" << b.inverseBindAccessor
-            << ",\"skeleton\":" << (sceneRoots.empty() ? 0 : sceneRoots.front()) << "}]";
+        root << "],\"inverseBindMatrices\":" << inverseBindAccessor
+            << ",\"skeleton\":" << sceneRoots.front() << "}]";
     }
     if (!b.animJson.empty())
     {
