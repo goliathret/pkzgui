@@ -449,7 +449,7 @@ void Workspace::ExtractSelectedTexture(ImageFormat format)
         SanitizeFileName(header.GetName()) + "." + extension);
     if (path.empty())
         return;
-    ExtractTexture(*session.package, header, path);
+    ExtractTexture(*session.package, header, std::filesystem::u8path(path));
     session.status = "Extracted " + path;
 }
 

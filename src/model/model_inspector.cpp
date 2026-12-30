@@ -497,7 +497,7 @@ void ModelPreview::DrawTextureTools(PackageSession& session, GLFWwindow* window,
             SanitizeFileName(header.GetName()) + "." + extension);
         if (!path.empty())
         {
-            ExtractTexture(*material.texturePackage, header, path);
+            ExtractTexture(*material.texturePackage, header, std::filesystem::u8path(path));
             Log("Package texture extracted: " + path);
         }
     }

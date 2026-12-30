@@ -2,6 +2,7 @@
 #include "package/package_session.h"
 #include "Resource/RZTexture.h"
 #include "BaseUtils/BUPng.h"
+#include <filesystem>
 #include <string>
 
 constexpr uint32_t kMaxTextureSize = 4096;
@@ -19,8 +20,9 @@ std::vector<uint8_t> EncodeImage(ImageFormat format, const uint8_t* rgba, uint32
 
 CMChunkResourceHeader SelectedTextureHeader(const PackageSession& session);
 RZTexture SelectedTexture(const PackageSession& session);
+bool IsDds(const std::vector<uint8_t>& bytes);
 BUPng::Image DecodeTextureImage(const std::vector<uint8_t>& file);
-void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& header, const std::string& path);
+void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& header, const std::filesystem::path& path);
 void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const std::string& path,
     uint32_t width, uint32_t height);
 void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header, const BUPng::Image& image,

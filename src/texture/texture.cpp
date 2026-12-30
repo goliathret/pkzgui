@@ -10,11 +10,6 @@
 
 namespace
 {
-    bool IsDds(const std::vector<uint8_t>& bytes)
-    {
-        return bytes.size() >= 4 && BUDds::ReadU32LE(bytes.data()) == BUDds::FourCC('D', 'D', 'S', ' ');
-    }
-
     std::vector<uint8_t> ResizeNearest(const BUPng::Image& image, uint32_t width, uint32_t height)
     {
         std::vector<uint8_t> rgba(size_t(width) * height * 4);
@@ -142,6 +137,11 @@ RZTexture SelectedTexture(const PackageSession& session)
     return RZTexture::Load(*session.package, SelectedTextureHeader(session));
 }
 
+bool IsDds(const std::vector<uint8_t>& bytes)
+{
+    return bytes.size() >= 4 && BUDds::ReadU32LE(bytes.data()) == BUDds::FourCC('D', 'D', 'S', ' ');
+}
+
 BUPng::Image DecodeTextureImage(const std::vector<uint8_t>& file)
 {
     if (IsDds(file))
@@ -172,17 +172,17 @@ std::vector<uint8_t> EncodeImage(ImageFormat format, const uint8_t* rgba, uint32
                                       : BUPng::EncodeRGBA8(rgba, width, height);
 }
 
-void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& header, const std::string& path)
+void ExtractTexture(const PKPackage& package, const CMChunkResourceHeader& header, const std::filesystem::path& path)
 {
     const RZTexture texture = RZTexture::Load(package, header);
-    const auto extension = Lowercase(std::filesystem::u8path(path).extension().u8string());
+    const auto extension = Lowercase(path.extension().u8string());
     if (extension == ".dds")
-        WriteFile(std::filesystem::u8path(path), texture.ToDds());
+        WriteFile(path, texture.ToDds());
     else
     {
         const auto rgba = texture.DecodeLevel0();
         const auto format = extension == ".bmp" ? ImageFormat::Bmp : ImageFormat::Png;
-        WriteFile(std::filesystem::u8path(path), EncodeImage(format, rgba.data(), texture.PreviewWidth(), texture.desc.height));
+        WriteFile(path, EncodeImage(format, rgba.data(), texture.PreviewWidth(), texture.desc.height));
     }
 }
 

@@ -53,7 +53,7 @@ namespace
         switch (header.GetResourceType())
         {
         case kCMResourceType_Texture:
-            ExtractTexture(package, header, path.u8string());
+            ExtractTexture(package, header, path);
             break;
         case kCMResourceType_AudioSample:
             ExportWav(RZAudioSample::Load(package, header), path);

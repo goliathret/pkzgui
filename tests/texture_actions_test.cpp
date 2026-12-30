@@ -159,12 +159,12 @@ namespace
         const auto original = SelectedTexture(session);
         const auto header = SelectedTextureHeader(session);
 
-        ExtractTexture(*session.package, header, (dir / "export.png").u8string());
+        ExtractTexture(*session.package, header, dir / "export.png");
         const auto png = BUPng::Decode(ReadFile(dir / "export.png"));
         Check(png.width == 16 && png.height == 16 && png.rgba == original.DecodeLevel0(), "Export pixels differ");
 
         const auto ddsPath = dir / "export.DDS";
-        ExtractTexture(*session.package, header, ddsPath.u8string());
+        ExtractTexture(*session.package, header, ddsPath);
         auto dds = BUDds::Decode(ReadFile(ddsPath));
         Check(BUDds::DecodeRGBA8(dds) == png.rgba, "DDS export pixels differ");
         for (size_t i = 0; i < dds.levels[0].data.size(); i += 4)
@@ -322,7 +322,7 @@ namespace
             Check(pixels[i] == uint8_t(i / 4 % 64 * 4) && pixels[i + 1] == 255, "Split mip pixels differ");
 
         const auto header = SelectedTextureHeader(session);
-        ExtractTexture(*session.package, header, (dir / "split.png").u8string());
+        ExtractTexture(*session.package, header, dir / "split.png");
         Check(BUPng::Decode(ReadFile(dir / "split.png")).rgba == pixels, "Split mip export differs");
 
         original.Store(*session.package);
