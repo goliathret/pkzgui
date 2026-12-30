@@ -1,4 +1,5 @@
 #include "ui/workspace.h"
+#include "platform/platform.h"
 #include <algorithm>
 #include <unordered_set>
 
@@ -179,8 +180,7 @@ void Workspace::DrawAssetReferences()
                     for (size_t slot = 0; slot < packages.size(); ++slot)
                         if (const auto& pack = PackageAt(slot); pack.package.get() == target.package)
                         {
-                            const auto name = std::filesystem::u8path(pack.path).filename().u8string();
-                            ImGui::TextUnformatted(name.c_str());
+                            ImGui::TextUnformatted(FileName(pack.path).c_str());
                             ImGui::TextDisabled("%s", packages[slot].title.c_str());
                             break;
                         }
