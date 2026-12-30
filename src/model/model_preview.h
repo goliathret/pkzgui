@@ -2,7 +2,6 @@
 #include "model/model_renderer.h"
 #include "model/skin_view.h"
 #include "animation/animation_placement.h"
-#include "animation/glb_animation.h"
 #include "Resource/RZGeometrySkin.h"
 #include "package/package_session.h"
 #include "texture/texture_layers.h"
@@ -204,7 +203,6 @@ private:
     std::optional<RZGeometry> bindGeometry;
     std::vector<AnimationChoice> animationChoices;
     std::optional<RZHAnim> animationClip;
-    std::optional<GlbAnimation> replacedGlbAnimation;
     float animationTime = 0;
     int selectedAnimation = -1;
     bool animationPlaying = false, animationLoop = true;

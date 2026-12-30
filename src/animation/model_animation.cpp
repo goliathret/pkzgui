@@ -8,11 +8,7 @@
 
 float ModelPreview::AnimationDuration() const
 {
-    if (replacedGlbAnimation)
-        return replacedGlbAnimation->duration;
-    if (animationClip)
-        return animationClip->info.duration;
-    return 0.f;
+    return animationClip ? animationClip->info.duration : 0.f;
 }
 
 void ModelPreview::SelectAnimation(size_t index)
@@ -30,7 +26,6 @@ void ModelPreview::SelectAnimation(size_t index)
         animationSkin->Apply(*animationSkeleton, world, *bindGeometry, firstPose);
         placement.m[3][1] -= firstPose.Bounds().mMin.y;
     }
-    replacedGlbAnimation.reset();
     animationClip = std::move(clip);
     animationPlacement = placement;
     selectedAnimation = int(index);
@@ -68,7 +63,6 @@ void ModelPreview::ReplaceAnimationFromGlb(PackageSession& session, const std::s
         animationSkin->Apply(*animationSkeleton, world, *bindGeometry, firstPose);
         placement.m[3][1] -= firstPose.Bounds().mMin.y;
     }
-    replacedGlbAnimation.reset();
     animationClip = std::move(clip);
     animationPlacement = placement;
     animationTime = 0;
@@ -81,15 +75,9 @@ void ModelPreview::ReplaceAnimationFromGlb(PackageSession& session, const std::s
 
 void ModelPreview::ApplyAnimation()
 {
-    if (!animationSkeleton)
+    if (!animationSkeleton || !animationClip)
         return;
-    if (!replacedGlbAnimation && !animationClip)
-        return;
-    std::vector<BUMatrix> world;
-    if (replacedGlbAnimation)
-        world = replacedGlbAnimation->SampleWorld(*animationSkeleton, animationTime);
-    else
-        world = animationSkeleton->WorldPose(animationClip->Sample(*animationSkeleton, animationTime));
+    auto world = animationSkeleton->WorldPose(animationClip->Sample(*animationSkeleton, animationTime));
     if (animationGrounded)
         for (auto& matrix : world)
             matrix = animationPlacement * matrix;
@@ -105,14 +93,14 @@ void ModelPreview::SetAnimationGrounded(bool enabled)
 }
 void ModelPreview::SetAnimationTime(float time)
 {
-    if ((!animationClip && !replacedGlbAnimation) || !std::isfinite(time))
+    if (!animationClip || !std::isfinite(time))
         throw std::runtime_error("No animation or invalid sample time.");
     animationTime = std::clamp(time, 0.f, AnimationDuration());
     ApplyAnimation();
 }
 void ModelPreview::SetAnimationPlaying(bool play)
 {
-    if (play && !animationClip && !replacedGlbAnimation)
+    if (play && !animationClip)
     {
         if (animationChoices.empty())
             return;
@@ -126,13 +114,13 @@ void ModelPreview::SetAnimationPlaying(bool play)
         SelectAnimation(choice);
     }
     const float duration = AnimationDuration();
-    if (play && (animationClip || replacedGlbAnimation) && animationTime >= duration)
+    if (play && animationClip && animationTime >= duration)
         SetAnimationTime(0);
-    animationPlaying = play && (animationClip || replacedGlbAnimation) && duration > 0;
+    animationPlaying = play && animationClip && duration > 0;
 }
 void ModelPreview::AdvanceAnimation(float seconds)
 {
-    if (!animationPlaying || (!animationClip && !replacedGlbAnimation))
+    if (!animationPlaying || !animationClip)
         return;
     if (!std::isfinite(seconds) || seconds < 0)
         throw std::runtime_error("Invalid animation time step.");
@@ -156,7 +144,6 @@ void ModelPreview::ResetAnimation()
     animationTime = 0;
     selectedAnimation = -1;
     animationClip.reset();
-    replacedGlbAnimation.reset();
     animationPlacement = BUMatrix{};
     if (bindGeometry)
         geometry.meshes = bindGeometry->meshes;
@@ -217,24 +204,16 @@ void ModelPreview::DrawAnimationControls()
     }
     auto label = [](const std::string& name) { return name.substr(0, name.find('#')); };
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 24);
-    std::string current = "Bind pose";
-    if (selectedAnimation >= 0)
-    {
-        current = label(animationChoices[size_t(selectedAnimation)].clip.name);
-        if (replacedGlbAnimation)
-            current += " [GLB preview]";
-    }
-    else if (replacedGlbAnimation)
-        current = replacedGlbAnimation->name + " [GLB preview]";
+    const std::string current =
+        selectedAnimation < 0 ? "Bind pose" : label(animationChoices[size_t(selectedAnimation)].clip.name);
     if (ImGui::BeginCombo("Clip", current.c_str()))
     {
-        if (ImGui::Selectable("Bind pose", selectedAnimation < 0 && !replacedGlbAnimation))
+        if (ImGui::Selectable("Bind pose", selectedAnimation < 0))
             ResetAnimation();
         for (size_t i = 0; i < animationChoices.size(); ++i)
         {
             ImGui::PushID(int(i));
-            if (ImGui::Selectable(label(animationChoices[i].clip.name).c_str(),
-                                  selectedAnimation == int(i) && !replacedGlbAnimation))
+            if (ImGui::Selectable(label(animationChoices[i].clip.name).c_str(), selectedAnimation == int(i)))
             {
                 try
                 {
@@ -278,7 +257,7 @@ void ModelPreview::DrawAnimationControls()
         if (ImGui::Button("Stop"))
         {
             animationPlaying = false;
-            if (animationClip || replacedGlbAnimation)
+            if (animationClip)
                 SetAnimationTime(0);
         }
         ImGui::SameLine();
@@ -292,17 +271,13 @@ void ModelPreview::DrawAnimationControls()
                 "Remove the initial scene position and rotation, then ground the first pose. "
                 "Later movement is preserved; disable to see original coordinates.");
         }
-        const bool hasAnim = animationClip || replacedGlbAnimation;
-        ImGui::BeginDisabled(!hasAnim);
+        ImGui::BeginDisabled(!animationClip);
         float time = animationTime;
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 22);
         if (ImGui::SliderFloat("Seconds", &time, 0.f, AnimationDuration(), "%.2f"))
             SetAnimationTime(time);
         ImGui::EndDisabled();
-        if (replacedGlbAnimation)
-            ImGui::TextDisabled("GLB %zu matched bones / %zu skeleton bones",
-                                replacedGlbAnimation->MappedBoneCount(), animationSkeleton->bones.size());
-        else if (animationClip)
+        if (animationClip)
             ImGui::TextDisabled("%zu tracks / %zu bones", animationClip->tracks.size(),
                                 animationSkeleton->bones.size());
     }
