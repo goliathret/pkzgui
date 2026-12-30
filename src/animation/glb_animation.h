@@ -30,4 +30,5 @@ struct GlbAnimation
     std::vector<int> boneToNode;
 };
 
+void DecomposeTRS(const BUMatrix& m, float t[3], float q[4], float s[3]);
 GlbAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy& skeleton);

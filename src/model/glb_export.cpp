@@ -1,4 +1,5 @@
 #include "model/glb_export.h"
+#include "animation/glb_animation.h"
 #include "platform/platform.h"
 #include "BaseUtils/BUPng.h"
 #include <algorithm>
@@ -105,63 +106,7 @@ namespace
 
     void Decompose(const BUMatrix& m, float t[3], float q[4], float s[3])
     {
-        t[0] = m.m[3][0];
-        t[1] = m.m[3][1];
-        t[2] = m.m[3][2];
-
-        s[0] = std::sqrt(m.m[0][0] * m.m[0][0] + m.m[0][1] * m.m[0][1] + m.m[0][2] * m.m[0][2]);
-        s[1] = std::sqrt(m.m[1][0] * m.m[1][0] + m.m[1][1] * m.m[1][1] + m.m[1][2] * m.m[1][2]);
-        s[2] = std::sqrt(m.m[2][0] * m.m[2][0] + m.m[2][1] * m.m[2][1] + m.m[2][2] * m.m[2][2]);
-
-        const float det =
-            m.m[0][0] * (m.m[1][1] * m.m[2][2] - m.m[1][2] * m.m[2][1]) -
-            m.m[0][1] * (m.m[1][0] * m.m[2][2] - m.m[1][2] * m.m[2][0]) +
-            m.m[0][2] * (m.m[1][0] * m.m[2][1] - m.m[1][1] * m.m[2][0]);
-        if (det < 0.f)
-            s[0] = -s[0];
-
-        for (int k = 0; k < 3; ++k)
-            if (std::fabs(s[k]) < 1e-8f)
-                s[k] = 1.f;
-
-        const float r00 = m.m[0][0] / s[0], r01 = m.m[1][0] / s[1], r02 = m.m[2][0] / s[2];
-        const float r10 = m.m[0][1] / s[0], r11 = m.m[1][1] / s[1], r12 = m.m[2][1] / s[2];
-        const float r20 = m.m[0][2] / s[0], r21 = m.m[1][2] / s[1], r22 = m.m[2][2] / s[2];
-
-        const float tr = r00 + r11 + r22;
-        if (tr > 0.f)
-        {
-            const float n = std::sqrt(tr + 1.f) * 2.f;
-            q[3] = 0.25f * n;
-            q[0] = (r21 - r12) / n;
-            q[1] = (r02 - r20) / n;
-            q[2] = (r10 - r01) / n;
-        }
-        else if (r00 > r11 && r00 > r22)
-        {
-            const float n = std::sqrt(1.f + r00 - r11 - r22) * 2.f;
-            q[3] = (r21 - r12) / n;
-            q[0] = 0.25f * n;
-            q[1] = (r01 + r10) / n;
-            q[2] = (r02 + r20) / n;
-        }
-        else if (r11 > r22)
-        {
-            const float n = std::sqrt(1.f + r11 - r00 - r22) * 2.f;
-            q[3] = (r02 - r20) / n;
-            q[0] = (r01 + r10) / n;
-            q[1] = 0.25f * n;
-            q[2] = (r12 + r21) / n;
-        }
-        else
-        {
-            const float n = std::sqrt(1.f + r22 - r00 - r11) * 2.f;
-            q[3] = (r10 - r01) / n;
-            q[0] = (r02 + r20) / n;
-            q[1] = (r12 + r21) / n;
-            q[2] = 0.25f * n;
-        }
-
+        DecomposeTRS(m, t, q, s);
         const float len = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
         if (len > 1e-8f)
         {
