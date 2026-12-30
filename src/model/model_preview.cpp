@@ -118,7 +118,7 @@ void ModelPreview::Update(const PackageSession& session, bool viewingTexture,
         if (type == kCMResourceType_Hierarchy)
         {
             LoadHierarchy(*key.package, *resource);
-            Log("Hierarchy " + name + ": " + std::to_string(boneCount) + " bones.");
+            Log("Hierarchy " + name + ": " + std::to_string(bonePositions.size()) + " bones.");
         }
         else
         {
@@ -148,7 +148,6 @@ void ModelPreview::Update(const PackageSession& session, bool viewingTexture,
         bonePositions.clear();
         boneParents.clear();
         boneNames.clear();
-        boneCount = 0;
         isHierarchy = false;
         active = true;
         error = ex.what();
@@ -319,7 +318,6 @@ void ModelPreview::LoadHierarchyPose(const RZHierarchy& skeleton)
         boneNames.push_back(skeleton.bones[i].name);
     }
     isHierarchy = true;
-    boneCount = world.size();
     frameOnDraw = true;
 }
 
@@ -337,7 +335,6 @@ void ModelPreview::Clear()
     bonePositions.clear();
     boneParents.clear();
     boneNames.clear();
-    boneCount = 0;
     isHierarchy = false;
     animationHierarchyCRC = 0;
     animationPlaying = false;

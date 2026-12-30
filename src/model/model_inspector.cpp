@@ -92,7 +92,7 @@ void ModelPreview::DrawFields() const
         }
         else
             FieldRow("Hierarchy", name);
-        FieldRow("bones", std::to_string(boneCount));
+        FieldRow("bones", std::to_string(bonePositions.size()));
         return;
     }
     if (environment)
