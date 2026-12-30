@@ -363,6 +363,19 @@ void ReadFloats(const GlbFile& file, int accessorIndex, std::vector<float>& out)
         throw std::runtime_error("GLB animation accessors must be float.");
 }
 
+template <typename Key, size_t N>
+void ReadKeys(const std::vector<float>& times, const std::vector<float>& values, std::vector<Key>& keys,
+              float (Key::*value)[N])
+{
+    keys.resize(times.size());
+    for (size_t k = 0; k < times.size(); ++k)
+    {
+        keys[k].time = times[k];
+        if ((k + 1) * N <= values.size())
+            std::copy_n(&values[k * N], N, keys[k].*value);
+    }
+}
+
 BUMatrix ComposeTRS(const float t[3], const float q[4], const float s[3])
 {
     const float x = q[0], y = q[1], z = q[2], w = q[3];
@@ -401,16 +414,12 @@ void SampleVec3(const std::vector<GlbAnimation::Vec3Key>& keys, float time, floa
     }
     if (time <= keys.front().time || keys.size() == 1)
     {
-        out[0] = keys.front().v[0];
-        out[1] = keys.front().v[1];
-        out[2] = keys.front().v[2];
+        std::copy_n(keys.front().v, 3, out);
         return;
     }
     if (time >= keys.back().time)
     {
-        out[0] = keys.back().v[0];
-        out[1] = keys.back().v[1];
-        out[2] = keys.back().v[2];
+        std::copy_n(keys.back().v, 3, out);
         return;
     }
     size_t i = 1;
@@ -460,18 +469,12 @@ void SampleQuat(const std::vector<GlbAnimation::QuatKey>& keys, float time, floa
     }
     if (time <= keys.front().time || keys.size() == 1)
     {
-        out[0] = keys.front().q[0];
-        out[1] = keys.front().q[1];
-        out[2] = keys.front().q[2];
-        out[3] = keys.front().q[3];
+        std::copy_n(keys.front().q, 4, out);
         return;
     }
     if (time >= keys.back().time)
     {
-        out[0] = keys.back().q[0];
-        out[1] = keys.back().q[1];
-        out[2] = keys.back().q[2];
-        out[3] = keys.back().q[3];
+        std::copy_n(keys.back().q, 4, out);
         return;
     }
     size_t i = 1;
@@ -651,52 +654,13 @@ GlbAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy& skelet
         if (times.empty())
             continue;
         maxTime = std::max(maxTime, times.back());
+        auto& track = out.tracks[bone];
         if (pathTarget == "translation")
-        {
-            auto& keys = out.tracks[bone].translation;
-            keys.resize(times.size());
-            for (size_t k = 0; k < times.size(); ++k)
-            {
-                keys[k].time = times[k];
-                if (k * 3 + 2 < values.size())
-                {
-                    keys[k].v[0] = values[k * 3 + 0];
-                    keys[k].v[1] = values[k * 3 + 1];
-                    keys[k].v[2] = values[k * 3 + 2];
-                }
-            }
-        }
+            ReadKeys(times, values, track.translation, &GlbAnimation::Vec3Key::v);
         else if (pathTarget == "rotation")
-        {
-            auto& keys = out.tracks[bone].rotation;
-            keys.resize(times.size());
-            for (size_t k = 0; k < times.size(); ++k)
-            {
-                keys[k].time = times[k];
-                if (k * 4 + 3 < values.size())
-                {
-                    keys[k].q[0] = values[k * 4 + 0];
-                    keys[k].q[1] = values[k * 4 + 1];
-                    keys[k].q[2] = values[k * 4 + 2];
-                    keys[k].q[3] = values[k * 4 + 3];
-                }
-            }
-        }
+            ReadKeys(times, values, track.rotation, &GlbAnimation::QuatKey::q);
         else if (pathTarget == "scale")
-        {
-            auto& keys = out.tracks[bone].scale;
-            keys.resize(times.size());
-            for (size_t k = 0; k < times.size(); ++k)
-            {
-                keys[k].time = times[k];
-                if (k * 3 + 2 < values.size())
-                {
-                    keys[k].v[0] = values[k * 3 + 0];
-                    keys[k].v[1] = values[k * 3 + 1];
-                    keys[k].v[2] = values[k * 3 + 2];
-                }
-            }
-        }
+            ReadKeys(times, values, track.scale, &GlbAnimation::Vec3Key::v);
     }
     out.duration = maxTime;
     if (out.duration <= 0.f)
