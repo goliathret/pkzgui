@@ -525,11 +525,8 @@ void Workspace::DrawInspectorTitle()
     ImGui::SetItemTooltip("%s", title.c_str());
     if (resource)
     {
-        std::string type = PackageResourceTypeName(*resource);
-        if (type.rfind("kCMResourceType_", 0) == 0)
-            type.erase(0, 16);
         ImGui::SameLine();
-        ImGui::TextDisabled("%s", type.c_str());
+        ImGui::TextDisabled("%s", TrimResourceType(PackageResourceTypeName(*resource)).c_str());
     }
     ImGui::Separator();
 }

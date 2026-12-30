@@ -14,10 +14,7 @@ const CMChunk* OwningResource(const PKPackage& package, const CMChunk& chunk)
 
 std::string ReferenceType(ResourceReference reference)
 {
-    auto name = ToString(static_cast<CMResourceType>(reference.type));
-    constexpr char prefix[] = "kCMResourceType_";
-    if (name.rfind(prefix, 0) == 0)
-        return name.substr(sizeof(prefix) - 1);
+    const auto name = TrimResourceType(ToString(static_cast<CMResourceType>(reference.type)));
     return name.rfind("Unknown(", 0) == 0 ? "Type " + HexString(reference.type) : name;
 }
 

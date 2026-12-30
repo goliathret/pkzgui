@@ -8,6 +8,7 @@
 
 std::optional<CMChunkResourceHeader> ReadResourceHeader(const CMChunk& chunk);
 std::string PackageResourceTypeName(const CMChunkResourceHeader& resource);
+std::string TrimResourceType(const std::string& name);
 std::string PackageChunkLabel(const CMChunk& chunk, const PKModPack* mod = nullptr);
 
 class PackageSearch

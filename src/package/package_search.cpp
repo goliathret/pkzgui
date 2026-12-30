@@ -45,6 +45,12 @@ std::string PackageResourceTypeName(const CMChunkResourceHeader& resource)
     return resource.GetResourceTypeName();
 }
 
+std::string TrimResourceType(const std::string& name)
+{
+    constexpr char prefix[] = "kCMResourceType_";
+    return name.rfind(prefix, 0) == 0 ? name.substr(sizeof(prefix) - 1) : name;
+}
+
 std::string PackageChunkLabel(const CMChunk& chunk, const PKModPack* mod)
 {
     if (const auto* file = mod ? mod->Find(&chunk) : nullptr)
