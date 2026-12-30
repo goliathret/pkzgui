@@ -89,21 +89,6 @@ namespace
         return o.str();
     }
 
-    BUMatrix InvertRigid(const BUMatrix& m)
-    {
-        BUMatrix out{};
-        for (int r = 0; r < 3; ++r)
-            for (int c = 0; c < 3; ++c)
-                out.m[r][c] = m.m[c][r];
-        const float tx = m.m[3][0], ty = m.m[3][1], tz = m.m[3][2];
-        out.m[3][0] = -(out.m[0][0] * tx + out.m[1][0] * ty + out.m[2][0] * tz);
-        out.m[3][1] = -(out.m[0][1] * tx + out.m[1][1] * ty + out.m[2][1] * tz);
-        out.m[3][2] = -(out.m[0][2] * tx + out.m[1][2] * ty + out.m[2][2] * tz);
-        out.m[0][3] = out.m[1][3] = out.m[2][3] = 0.f;
-        out.m[3][3] = 1.f;
-        return out;
-    }
-
     void Decompose(const BUMatrix& m, float t[3], float q[4], float s[3])
     {
         DecomposeTRS(m, t, q, s);
@@ -160,7 +145,6 @@ namespace
         int componentType = 0;
         std::string type;
         int target = 0;
-        bool normalized = false;
         float min3[3]{}, max3[3]{};
         bool hasMinMax = false;
     };
@@ -169,8 +153,6 @@ namespace
     {
         Bin bin;
         std::vector<Accessor> accessors;
-        std::vector<std::string> imagesJson;
-        std::vector<int> textureIndexForMaterial;
         std::vector<std::string> materialJson;
         std::vector<std::string> meshPrimJson;
         std::vector<std::string> nodeJson;
@@ -464,12 +446,6 @@ static void WriteGeometryGlb(const std::string& path,
     if (skeleton && !skeleton->bones.empty())
     {
         const size_t nb = skeleton->bones.size();
-        std::vector<CMTransforms> bindLocal;
-        bindLocal.reserve(nb);
-        for (const auto& bone : skeleton->bones)
-            bindLocal.push_back(bone.bind);
-        const auto worldBind = skeleton->WorldPose(bindLocal);
-
         b.jointNodeIndices.resize(nb);
         for (size_t i = 0; i < nb; ++i)
         {
@@ -664,7 +640,6 @@ static void WriteGeometryGlb(const std::string& path,
         };
     for (const auto& iv : imageViews)
         emitView(iv.offset, iv.length, 0);
-    const int imageViewBase = 0;
     const int accessorViewBase = int(imageViews.size());
     for (const Accessor& a : b.accessors)
         emitView(a.offset, a.byteLength, a.target);
@@ -681,8 +656,6 @@ static void WriteGeometryGlb(const std::string& path,
             << ",\"componentType\":" << a.componentType
             << ",\"count\":" << a.count
             << ",\"type\":\"" << a.type << '"';
-        if (a.normalized)
-            accJson << ",\"normalized\":true";
         if (a.hasMinMax)
         {
             if (a.type == "SCALAR")
@@ -703,7 +676,7 @@ static void WriteGeometryGlb(const std::string& path,
         if (i)
             images << ',';
         images << "{\"name\":" << JsonString(imageViews[i].name)
-            << ",\"mimeType\":\"image/png\",\"bufferView\":" << (imageViewBase + int(i)) << '}';
+            << ",\"mimeType\":\"image/png\",\"bufferView\":" << i << '}';
     }
     images << ']';
 
