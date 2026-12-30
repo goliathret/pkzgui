@@ -1,5 +1,6 @@
 #include "model/model_preview.h"
 #include "platform/platform.h"
+#include "BaseUtils/BUJson.h"
 #include "imgui.h"
 #include <algorithm>
 #include <cctype>
@@ -11,29 +12,6 @@ namespace
     constexpr float kOverlayPadding = 8.0f;
     constexpr const char* kViewControlsPopup = "Model view controls";
     constexpr const char* kAdjustmentsPopup = "Model adjustments";
-
-    std::string JsonString(const std::string& text)
-    {
-        static const char* hex = "0123456789abcdef";
-        std::string result = "\"";
-        for (unsigned char c : text)
-        {
-            if (c == '"' || c == '\\')
-            {
-                result += '\\';
-                result += char(c);
-            }
-            else if (c < 32)
-            {
-                result += "\\u00";
-                result += hex[c >> 4];
-                result += hex[c & 15];
-            }
-            else
-                result += char(c);
-        }
-        return result + '"';
-    }
 
     const char* Separator(size_t index)
     {
@@ -48,7 +26,7 @@ namespace
             const auto& sampler = material.samplers[i];
             json << Separator(i) << "\n    {\"slot\":" << i << ",\"crc\":" << sampler.crc
                 << ",\"clamp\":" << unsigned(sampler.clamp)
-                << ",\"sourcePath\":" << JsonString(sampler.sourcePath) << '}';
+                << ",\"sourcePath\":" << BUJson(sampler.sourcePath).Write() << '}';
         }
         json << "\n  ]";
     }
@@ -256,7 +234,7 @@ void ExportMaterialShaders(const CMChunkMaterialInfo& material, const std::strin
 {
     std::vector<uint8_t> binary;
     std::ostringstream json;
-    json << "{\n  \"version\": 1,\n  \"material\": " << JsonString(material.name)
+    json << "{\n  \"version\": 1,\n  \"material\": " << BUJson(material.name).Write()
         << ",\n  \"materialFlags\": " << material.flags;
     WriteSamplers(json, material);
     WritePasses(json, material, binary);
