@@ -7,7 +7,7 @@ BUMatrix AnimationPreviewPlacement(const RZHAnim& clip, const RZHierarchy& skele
         if (skeleton.bones[i].parent == UINT32_MAX)
         {
             if (root != skeleton.bones.size())
-                return BUMatrix{}; // Multiple independent roots have no single actor placement.
+                return BUMatrix{};
             root = i;
         }
     if (root == skeleton.bones.size())

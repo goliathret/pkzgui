@@ -39,7 +39,6 @@ namespace
 
 std::string PackageResourceTypeName(const CMChunkResourceHeader& resource)
 {
-    // These scene resource IDs are named in the Edge of Time Xbox 360 schema.
     if (!resource.isLittleEndian)
         switch (resource.GetRawResourceType())
         {

@@ -43,7 +43,6 @@ namespace
     }
 }
 
-// Replace the native backend so these tests never display a file picker.
 extern "C"
 {
     nfdresult_t NFD_Init() { return initResult; }

@@ -51,7 +51,6 @@ namespace
                 o += '\\';
             if (c < 0x20 || c >= 0x80)
             {
-                // Retail asset names can contain Windows-1252 bytes (e.g. "Foncé").
                 const unsigned codepoint = c >= 0x80 && c < 0xA0 ? windows1252[c - 0x80] : c;
                 char buf[8];
                 std::snprintf(buf, sizeof(buf), "\\u%04x", codepoint);
@@ -177,7 +176,6 @@ namespace
             q[3] = 1.f;
         }
     }
-
 
     struct Bin
     {

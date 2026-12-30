@@ -137,7 +137,6 @@ void ModelRenderer::EnsureGrid()
     if (gridVAO)
         return;
 
-    // Create program
     const GLuint vs = BuildShader(GL_VERTEX_SHADER, kGridVertexShader);
     GLuint fs = 0;
     try { fs = BuildShader(GL_FRAGMENT_SHADER, kGridFragmentShader); }
@@ -160,8 +159,7 @@ void ModelRenderer::EnsureGrid()
         throw std::runtime_error(std::string("Grid program link: ") + log);
     }
 
-    // Generate grid lines (XZ plane, Y = 0)
-    const int halfSize = 10;          // 20 x 20 units
+    const int halfSize = 10;
     const float step = 1.0f;
     std::vector<float> vertices;
 
@@ -169,11 +167,9 @@ void ModelRenderer::EnsureGrid()
     {
         float t = i * step;
 
-        // line parallel to X
         vertices.push_back(-halfSize * step); vertices.push_back(0.0f); vertices.push_back(t);
         vertices.push_back( halfSize * step); vertices.push_back(0.0f); vertices.push_back(t);
 
-        // line parallel to Z
         vertices.push_back(t); vertices.push_back(0.0f); vertices.push_back(-halfSize * step);
         vertices.push_back(t); vertices.push_back(0.0f); vertices.push_back( halfSize * step);
     }

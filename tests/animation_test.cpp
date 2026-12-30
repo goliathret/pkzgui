@@ -59,7 +59,7 @@ void PreviewPlacement()
     auto rig = Rig();
     rig.bones.resize(2);
     rig.bones[0].parent = 1;
-    rig.bones[1].parent = UINT32_MAX; // The actor root need not be the first bone.
+    rig.bones[1].parent = UINT32_MAX;
     rig.bones[0].bind.translation = {0, 1, 0, 0};
     RZHAnim clip;
     clip.info.duration = 1;

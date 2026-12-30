@@ -28,7 +28,6 @@ RZStringTable ReadStrings(const CMChunk& table)
     const auto* text = table.FindChild(StringTable_Data);
     if (!header || !text || text->data.size() % 2)
         throw std::runtime_error("Incomplete string table.");
-    // Validate the variable counts before PKZLib allocates the entries and timed substrings.
     size_t at = 0;
     const auto count = header->Read<uint32_t>(at);
     if (count > (header->data.size() - at) / 8)

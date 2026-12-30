@@ -103,7 +103,6 @@ size_t RepairResourceOffsets(PKPackage& package)
     using Identity = decltype(identity(std::declval<CMChunkResourceHeader>()));
     std::map<Identity, std::optional<uint64_t>> locations;
     std::vector<OffsetPatch> repairs;
-    // Some modded packages retain offsets from the original pak in their library headers.
     package.ForEachChunk([&](const CMChunk& chunk) {
         if (chunk.GetMaskedID() != Gen_PostLoadData)
             return;

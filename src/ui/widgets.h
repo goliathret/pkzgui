@@ -19,10 +19,8 @@ void SelectableText(const char* id, const std::string& text, bool wrap = true);
 
 std::string HexString(uint64_t value);
 
-// A collapsible inspector section; true while it is open.
 bool InspectorSection(const char* label, bool defaultOpen = true);
 
-// Drag to copy part of a value or right-click to copy the entire value.
 bool BeginFieldTable(const char* id);
 void EndFieldTable();
 void FieldRow(const char* name, const std::string& value);

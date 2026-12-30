@@ -38,7 +38,6 @@ public:
         int highlighted = -1;
     };
 
-
     ModelRenderer() = default;
     ~ModelRenderer();
     ModelRenderer(const ModelRenderer&) = delete;

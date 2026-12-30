@@ -724,8 +724,6 @@ namespace
             Check(!gl.isBuffer(id), "Clear leaked a mesh or grid buffer");
     }
 
-    // Textured view draws a mesh whose material has no texture in the package (the reflection-only bracer of a
-    // costume) in its stage colour, and leaves out a material the game keeps invisible until it animates it.
     void MaterialVisibilityRenderTests(GLHarness& gl)
     {
         auto session = TexturedFixture();
@@ -942,7 +940,6 @@ namespace
         io.AddKeyEvent(ImGuiKey_Home, false);
         gl.Draw(preview);
 
-        // The model controls overlap the canvas; dragging their title must not move the camera.
         const ImVec2 hud(io.DisplaySize.x - 130, io.DisplaySize.y - 100);
         io.AddMousePosEvent(hud.x, hud.y);
         gl.Draw(preview);

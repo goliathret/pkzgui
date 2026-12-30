@@ -24,7 +24,6 @@ namespace
         const float x = (mouse.x - viewport.x * 0.5f) / radius;
         const float y = (viewport.y * 0.5f - mouse.y) / radius;
         const float squared = x * x + y * y;
-        // A hyperbolic rim keeps rotation smooth when a drag leaves the virtual sphere.
         const float z = squared <= 0.5f ? std::sqrt(1.0f - squared) : 0.5f / std::sqrt(squared);
         BUVector3 point(x, y, z);
         point.Normalize();

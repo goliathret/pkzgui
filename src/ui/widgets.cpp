@@ -19,7 +19,6 @@ namespace
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
         constexpr auto flags = ImGuiInputTextFlags_ReadOnly;
-        // Dear ImGui's read-only input reads the supplied buffer without editing it.
         auto* buffer = const_cast<char*>(text.c_str());
         if (size.y)
             ImGui::InputTextMultiline(label, buffer, text.size() + 1, size, flags | ImGuiInputTextFlags_WordWrap);

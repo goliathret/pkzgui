@@ -29,7 +29,6 @@ size_t ExportEnvironmentGlb(const std::string& path, const PKPackage& package,
         return mesh;
     };
 
-    // The baked groups partition World geometry. Export each group once as an editable object.
     for (size_t part = 1; part < environment.parts.size(); ++part)
         if (!environment.parts[part].localSpace && !environment.parts[part].primitives.empty())
             nodes.push_back({environment.parts[part].name, appendMesh(part), std::nullopt});
@@ -100,7 +99,6 @@ size_t ExportEnvironmentGlb(const std::string& path, const PKPackage& package,
         const auto isEmission = [&](const CMChunkMaterialInfo::Sampler& sampler) {
             if (!emissiveName(sampler) || !sampler.crc)
                 return false;
-            // The mesh supplies its base stage's UV set. Keep textures that use the same set.
             const size_t slot = size_t(&sampler - material.samplers.data());
             return std::none_of(material.stages.begin(), material.stages.end(), [&](const auto& stage) {
                 return stage.sampler == slot && stage.uvSet != material.uvSet;
@@ -119,7 +117,6 @@ size_t ExportEnvironmentGlb(const std::string& path, const PKPackage& package,
                     bool hasAlpha = false;
                     for (size_t p = 3; p < rgba.rgba.size(); p += 4)
                         hasAlpha |= rgba.rgba[p] != 255;
-                    // glTF uses alpha-over. Use brightness as coverage for opaque additive masks.
                     if (!hasAlpha)
                     {
                         for (size_t p = 0; p < rgba.rgba.size(); p += 4)

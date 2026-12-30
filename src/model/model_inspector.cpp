@@ -1,5 +1,3 @@
-// The model's part of the inspector: rows for the Fields tab, the material / texture layer stack for the Layers
-// tab, and the Properties panel for what the stack has selected.
 #include "model/model_preview.h"
 #include "model/environment_export.h"
 #include "platform/platform.h"
@@ -20,7 +18,6 @@ namespace
         return kind == TextureLayer::Kind::Image ? "Image" : kind == TextureLayer::Kind::Color ? "Color" : "Adjust";
     }
 
-    // SetItemTooltip skips disabled items; these explain why a control is off.
     void Tooltip(const char* text)
     {
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
@@ -44,7 +41,6 @@ namespace
         return text;
     }
 
-    // The texture a sampler slot names, from the exporter's source path (Y:\...\X_N[Hi].dds -> X_N[Hi]).
     std::string SamplerName(const CMChunkMaterialInfo::Sampler& sampler)
     {
         if (!sampler.crc)
@@ -56,7 +52,6 @@ namespace
         return name.empty() ? HexString(sampler.crc) : name;
     }
 
-    // Beenox suffixes name each slot's job.
     const char* SamplerRole(const std::string& name)
     {
         const std::string lower = Lowercase(name.substr(0, name.find('[')));
@@ -123,7 +118,6 @@ void ModelPreview::DrawFields() const
 
 bool ModelPreview::MaterialListed(size_t material) const
 {
-    // Environment parts reference a shared material list; only the ones this part draws matter.
     return !environment || MaterialMeshCount(material);
 }
 
@@ -257,7 +251,6 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
             ImGui::PopID();
         }
 
-        // The material's texture slots, base colour first in stage order; layers above stack onto the base.
         const CMChunkMaterialInfo& info = geometry.materials[index];
         bool baseShown = false;
         const auto textureRow = [&](const std::string& label, const char* role, const std::string& tooltip,

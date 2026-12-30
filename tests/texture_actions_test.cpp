@@ -283,7 +283,6 @@ namespace
                 package.rootChunks.push_back(std::move(item));
 
         const auto path = (directory / "relocate.pak").u8string();
-        // A mod may retain a library offset from the original package while its paired post is intact.
         auto& stale = package.rootChunks[0].children[0].children[1].children[0];
         const CMChunkResourceHeader original(stale);
         stale = CMChunkResourceHeader::Build(original.uiCRC, original.uiResourceType, original.uiLanguageMask,

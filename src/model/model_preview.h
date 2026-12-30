@@ -36,10 +36,7 @@ public:
     uint32_t AnimationHierarchyCRC() const { return animationHierarchyCRC; }
     ResourceLocation TakeTextureLink(const PackageSession& session);
     void Clear();
-    // The 3D view with its overlay controls.
     void Draw();
-    // Inspector pieces: model rows for the Fields tab, the material / texture layer stack for the Layers tab, and
-    // the Properties panel for whatever the stack has selected.
     void DrawFields() const;
     void DrawLayers(PackageSession& session, GLFWwindow* window);
     void DrawProperties(PackageSession& session, GLFWwindow* window);
@@ -125,7 +122,6 @@ private:
         bool compositeDirty = true;
     };
 
-    // The index bytes a hide replaced, kept while the package stays open so the material can be shown again.
     struct HiddenMaterialEdit
     {
         const PKPackage* package = nullptr;
@@ -151,7 +147,6 @@ private:
     void DrawOverlayControls(bool collapsed, bool insidePopup);
     void DrawMaterialCombo(const char* id);
 
-    // model_inspector.cpp
     bool MaterialListed(size_t material) const;
     std::string TextureLabel(size_t material) const;
     void SelectLayer(size_t material, int layer);
@@ -241,7 +236,6 @@ private:
     bool textured = true; // SHOW TEXTURES BY DEFAULT!! this was driving me crazy :(
     bool twoSided = true;
     bool overlayCollapsed = false;
-    // Materials the game keeps invisible until it animates them stay out of textured view.
     bool showInvisibleMaterials = false;
     int selectedLayer = -1;
     bool renderDirty = true;

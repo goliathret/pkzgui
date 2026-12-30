@@ -31,8 +31,6 @@ inline size_t RigPrefixLength(const std::string& rig, const std::string& model)
                                                                                                    : 0;
 }
 
-// Mean distance from each skinned vertex to the weighted bind position of the bones that move it. The rig the skin
-// was built on keeps its bones inside the mesh; one with another bone order or build leaves them far away.
 inline double SkinFitError(const RZGeometrySkin& skin, const RZGeometry& geometry, const RZHierarchy& skeleton)
 {
     std::vector<CMTransforms> bind;
@@ -71,7 +69,6 @@ inline double SkinFitError(const RZGeometrySkin& skin, const RZGeometry& geometr
     return counted ? total / double(counted) : std::numeric_limits<double>::infinity();
 }
 
-// Copies of one skeleton saved under other names: same bones, order, parents and bind pose (to a millimetre).
 inline bool SameSkeleton(const RZHierarchy& a, const RZHierarchy& b)
 {
     if (a.bones.size() != b.bones.size())
@@ -89,8 +86,6 @@ inline bool SameSkeleton(const RZHierarchy& a, const RZHierarchy& b)
     return true;
 }
 
-// The candidate whose bones fit the skin best, or -1 when none sits within a fifth of the model's size or a different
-// skeleton fits about as well. Ties between copies of the same skeleton go to the earliest candidate.
 inline int BestFittingRig(const RZGeometrySkin& skin, const RZGeometry& geometry, const std::vector<RZHierarchy>& rigs,
                           const std::vector<size_t>& candidates)
 {

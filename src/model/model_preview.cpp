@@ -29,9 +29,6 @@ namespace
         {0.55f, 0.60f, 0.85f}, {0.80f, 0.70f, 0.40f}, {0.70f, 0.50f, 0.70f},
     };
 
-    // The game draws nothing for a material whose first stage colour is fully transparent while its alpha test
-    // discards alpha 0 until a material animation or game logic raises it: 18 of BaseGameplay's 248 drawn materials
-    // (SpiderMan2099's folded wings and VFX_S9BaseMat shell, "invisiblePlane", the "*_Off" holograms, fading glows).
     bool DrawsNothingAtRest(const CMChunkMaterialInfo& material)
     {
         return material.source && !material.source->isLittleEndian && !material.stages.empty() &&
@@ -1184,7 +1181,6 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
     if (geometry.meshes.empty() && !isHierarchy)
         throw std::runtime_error("No meshes to export.");
 
-    // Prefer bind-pose geometry so the skin deforms correctly in the viewer.
     const RZGeometry& src = (bindGeometry && !bindGeometry->meshes.empty()) ? *bindGeometry : geometry;
     if (src.meshes.empty())
         throw std::runtime_error("No meshes to export.");
@@ -1207,7 +1203,6 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
                 {
                 }
             }
-            // Prefer a loaded retexture file (already PNG/DDS on disk).
             if (state.useRetexture && !state.retexturePath.empty())
             {
                 try
@@ -1237,8 +1232,6 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
         skel = &*animationSkeleton;
     else if (isHierarchy && boneCount > 0)
     {
-        // Hierarchy-only view: skeleton was loaded into bone* arrays but the
-        // full RZHierarchy lives in animationRigs when a rig was chosen.
         if (selectedRig >= 0 && size_t(selectedRig) < animationRigs.size())
             skel = &animationRigs[size_t(selectedRig)];
     }
@@ -1357,8 +1350,6 @@ std::vector<ModelRenderer::MeshStyle> ModelPreview::MeshStyles()
         const bool hasMaterial = mesh.material < geometry.materials.size();
         ModelRenderer::MeshStyle& style = styles[i];
         style.texture = textured && mesh.hasUV ? MaterialTexture(mesh.material) : 0;
-        // Textured view follows the game: a mesh without a base texture (a reflection-only bracer) still draws in
-        // its material colour; materials invisible until the game animates them do not.
         style.visible = !textured || showInvisibleMaterials || !hasMaterial ||
             !DrawsNothingAtRest(geometry.materials[mesh.material]);
         style.uvDivisor = mesh.integerUV ? uvDivisor : 1.0f;

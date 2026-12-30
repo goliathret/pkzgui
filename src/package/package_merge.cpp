@@ -75,7 +75,6 @@ namespace
                 posts.insert(header.GetDataOffset());
             if (const auto* highMips = RZTexture::HighMipsContainer(donor, *resource))
                 posts.insert(highMips->offset);
-            // Retail libraries place preload lists after the resource records.
             const auto preload = std::find_if(target.children.begin(), target.children.end(),
                 [](const CMChunk& child) { return child.GetMaskedID() == GenSub_LibPreloadList; });
             target.children.insert(preload, *resource);
@@ -146,7 +145,6 @@ bool PackageSession::Merge(const std::string& sourcePath)
         CheckFormat(*package, donor);
         RepairResourceOffsets(donor);
         auto merged = std::make_unique<PKPackage>(*package);
-        // Disjoint temporary offsets distinguish the two packages' post-load records during assembly.
         RelayoutPackage(donor, merged->GetPackageSize());
         auto* root = merged->FindRoot(Root);
         const auto* incoming = donor.FindRoot(Root);
@@ -170,7 +168,6 @@ bool PackageSession::Merge(const std::string& sourcePath)
                     Slots(*info);
                     info->data.assign(4, 0);
                 }
-                // Insert before the next library common to both packages (or before post-load data).
                 auto next = std::find_if(std::next(it), incoming->children.end(), [&](const CMChunk& c) {
                     return root->FindChild(c.GetMaskedID()) != nullptr;
                 });
