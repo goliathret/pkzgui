@@ -149,7 +149,7 @@ void Workspace::PrepareFrame()
     NavigateTextureReference();
 }
 
-void Workspace::Draw(bool* back)
+void Workspace::Draw(bool& back)
 {
     PrepareFrame();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -159,30 +159,17 @@ void Workspace::Draw(bool* back)
     ImGui::Begin("Workspace", nullptr,
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
 
-    if (back)
-    {
-        ImGui::BeginDisabled(IsBusy());
-        if (ImGui::Button("Back to games"))
-            *back = true;
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!IsReady());
-        if (ImGui::Button("Open package..."))
-            Execute(Command::OpenPackage);
-        ImGui::EndDisabled();
-    }
+    ImGui::BeginDisabled(IsBusy());
+    if (ImGui::Button("Back to games"))
+        back = true;
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!IsReady());
+    if (ImGui::Button("Open package..."))
+        Execute(Command::OpenPackage);
+    ImGui::EndDisabled();
 
-    const float statusHeight = ImGui::GetFrameHeight();
-    const float bodyHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - statusHeight);
-    const float width = ImGui::GetContentRegionAvail().x;
-    panes.inspectorWidth = std::clamp(panes.inspectorWidth, 180.0f, std::max(180.0f, width * 0.45f));
-
-    DrawMainColumn(std::max(1.0f, width - panes.inspectorWidth - kGap), bodyHeight);
-    ImGui::SameLine(0, 0);
-    Splitter("Fields splitter", ImVec2(kGap, bodyHeight), SplitAxis::Horizontal, panes.inspectorWidth, -1.0f);
-    ImGui::SameLine(0, 0);
-    DrawInspectorColumn(bodyHeight);
-    DrawStatusBar(statusHeight);
+    DrawPanels();
 
     ImGui::End();
     ImGui::PopStyleVar();
@@ -196,6 +183,16 @@ void Workspace::DrawEmbedded()
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::BeginChild("EmbeddedWorkspace", ImVec2(0, 0), ImGuiChildFlags_None);
 
+    DrawPanels();
+
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+
+    DrawDialogs();
+}
+
+void Workspace::DrawPanels()
+{
     const float statusHeight = ImGui::GetFrameHeight();
     const float bodyHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - statusHeight);
     const float width = ImGui::GetContentRegionAvail().x;
@@ -207,11 +204,6 @@ void Workspace::DrawEmbedded()
     ImGui::SameLine(0, 0);
     DrawInspectorColumn(bodyHeight);
     DrawStatusBar(statusHeight);
-
-    ImGui::EndChild();
-    ImGui::PopStyleVar();
-
-    DrawDialogs();
 }
 
 void Workspace::DrawDialogs()

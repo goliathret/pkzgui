@@ -207,7 +207,7 @@ void Application::Run()
         else
         {
             bool back = false;
-            workspace->Draw(&back);
+            workspace->Draw(back);
             if (back)
                 soloMode = false;
             workspace->UpdateMenus(menu);

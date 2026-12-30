@@ -32,7 +32,7 @@ public:
 
     void Open(const std::string& path);
     void Execute(Command command);
-    void Draw(bool* back = nullptr);
+    void Draw(bool& back);
     void DrawEmbedded();
     void UpdateMenus(AppMenu& menu) const;
     bool ShowPackageCatalog();
@@ -103,6 +103,7 @@ private:
     void CloseDependencyDialog();
 
     void PrepareFrame();
+    void DrawPanels();
     void DrawDialogs();
     void DrawPackageCatalog(const CMChunk& chunk);
     void LoadCatalogEntry(uint32_t id, bool dependencies);
