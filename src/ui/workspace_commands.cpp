@@ -370,7 +370,7 @@ void Workspace::OpenModPackage()
     if (!file || IsBusy())
         return;
     focusIncomingPackage = true;
-    if (!incomingPackage.BeginLoad(file->chunk->data, {{}, FileName(file->path), session.path}))
+    if (!incomingPackage.BeginLoad(file->chunk->data, {{}, FileName(file->path)}))
         session.error = incomingPackage.error;
 }
 

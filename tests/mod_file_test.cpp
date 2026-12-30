@@ -77,16 +77,15 @@ namespace
     {
         const auto& file = session.mod->Files()[3];
         const std::string outer = session.path;
-        Check(session.BeginLoad(file.chunk->data, {"", "hang.pkz", outer}), "The inner package did not start loading");
+        Check(session.BeginLoad(file.chunk->data, {"", "hang.pkz"}), "The inner package did not start loading");
         while (session.IsLoading())
         {
             session.PollLoad();
             std::this_thread::yield();
         }
-        Check(session.error.empty() && !session.mod && session.path.empty() && session.name == "hang.pkz" &&
-                session.parent == outer,
+        Check(session.error.empty() && !session.mod && session.path.empty() && session.name == "hang.pkz",
             "The inner package did not open, or could be saved over the mod");
-        Check(session.Load(session.parent) && session.mod && session.parent.empty() && session.path == outer,
+        Check(session.Load(outer) && session.mod && session.path == outer,
             "The way back to the mod is lost");
     }
 

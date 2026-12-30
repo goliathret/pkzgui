@@ -14,7 +14,6 @@ struct PackageSource
 {
     std::string path;
     std::string name;
-    std::string parent;
 };
 
 struct PackageSession
@@ -24,7 +23,6 @@ struct PackageSession
     const CMChunk* selected = nullptr;
     std::string path;
     std::string name;
-    std::string parent;
     std::string status = "No package loaded.";
     std::string error;
     bool dirty = false;

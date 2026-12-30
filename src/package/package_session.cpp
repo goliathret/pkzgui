@@ -80,7 +80,6 @@ void PackageSession::Read(const std::vector<uint8_t>& bytes, const PackageSource
     loaded.savedBytes = std::move(snapshot);
     loaded.path = source.path;
     loaded.name = source.name;
-    loaded.parent = source.parent;
     Adopt(std::move(loaded));
 }
 
@@ -93,7 +92,6 @@ void PackageSession::Adopt(PackageSession&& loaded)
         savedBytes = std::move(loaded.savedBytes);
         path = std::move(loaded.path);
         name = std::move(loaded.name);
-        parent = std::move(loaded.parent);
         status = std::move(loaded.status);
         selected = &package->rootChunks.front();
         dirty = false;
@@ -107,7 +105,7 @@ bool PackageSession::Load(const std::string& packagePath)
 {
     try
     {
-        Read(ReadFile(std::filesystem::u8path(packagePath)), {packagePath, FileName(packagePath), {}});
+        Read(ReadFile(std::filesystem::u8path(packagePath)), {packagePath, FileName(packagePath)});
         return true;
     }
     catch (const std::exception& ex)
