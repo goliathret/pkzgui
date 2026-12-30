@@ -151,6 +151,7 @@ private:
     void DrawModelExport(PackageSession& session, GLFWwindow* window);
     void Log(std::string message);
     void InitializeAnimations(const PKPackage& package, const CMChunkResourceHeader& resource);
+    void ShowClip(RZHAnim clip, int index);
     void ApplyAnimation();
     void DrawAnimationControls();
     void DrawSkinControls();

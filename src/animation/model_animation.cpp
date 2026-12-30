@@ -11,11 +11,8 @@ float ModelPreview::AnimationDuration() const
     return animationClip ? animationClip->info.duration : 0.f;
 }
 
-void ModelPreview::SelectAnimation(size_t index)
+void ModelPreview::ShowClip(RZHAnim clip, int index)
 {
-    if (!shown.package || !animationSkeleton || index >= animationChoices.size())
-        throw std::runtime_error("Select a compatible animation first.");
-    auto clip = RZHAnim::Load(*animationChoices[index].package, *animationChoices[index].resource);
     auto placement = AnimationPreviewPlacement(clip, *animationSkeleton);
     if (animationSkin && bindGeometry)
     {
@@ -28,10 +25,17 @@ void ModelPreview::SelectAnimation(size_t index)
     }
     animationClip = std::move(clip);
     animationPlacement = placement;
-    selectedAnimation = int(index);
+    selectedAnimation = index;
     animationTime = 0;
     animationPlaying = false;
     ApplyAnimation();
+}
+
+void ModelPreview::SelectAnimation(size_t index)
+{
+    if (!shown.package || !animationSkeleton || index >= animationChoices.size())
+        throw std::runtime_error("Select a compatible animation first.");
+    ShowClip(RZHAnim::Load(*animationChoices[index].package, *animationChoices[index].resource), int(index));
     Log("Animation " + animationClip->name + ": " + std::to_string(animationClip->tracks.size()) +
         " tracks mapped by bone CRC. Actor displacement and morph channels are not emulated.");
 }
@@ -53,21 +57,7 @@ void ModelPreview::ReplaceAnimationFromGlb(PackageSession& session, const std::s
 
     auto clip = RZHAnim::Load(*choice.package, *choice.resource);
     choice.clip = RZHAnim::Load(*choice.package, *choice.resource, RZHAnim::LoadMode::Metadata);
-    auto placement = AnimationPreviewPlacement(clip, *animationSkeleton);
-    if (animationSkin && bindGeometry)
-    {
-        auto world = animationSkeleton->WorldPose(clip.Sample(*animationSkeleton, 0));
-        for (auto& matrix : world)
-            matrix = placement * matrix;
-        auto firstPose = *bindGeometry;
-        animationSkin->Apply(*animationSkeleton, world, *bindGeometry, firstPose);
-        placement.m[3][1] -= firstPose.Bounds().mMin.y;
-    }
-    animationClip = std::move(clip);
-    animationPlacement = placement;
-    animationTime = 0;
-    animationPlaying = false;
-    ApplyAnimation();
+    ShowClip(std::move(clip), selectedAnimation);
     Log("Replaced \"" + animationClip->name + "\" from GLB \"" + imported.name + "\": " +
         std::to_string(imported.MappedBoneCount()) +
         " bones matched by name. Save the package to write to disk.");
