@@ -1,5 +1,6 @@
 #include "model/environment_export.h"
 #include "model/glb_export.h"
+#include "platform/platform.h"
 #include "package/package_layout.h"
 #include <cmath>
 #include <cctype>
@@ -90,9 +91,7 @@ size_t ExportEnvironmentGlb(const std::string& path, const PKPackage& package,
         };
         const auto texture = findTexture(material.textureCRC);
         const auto emissiveName = [](const CMChunkMaterialInfo::Sampler& sampler) {
-            auto path = sampler.sourcePath;
-            std::transform(path.begin(), path.end(), path.begin(),
-                [](unsigned char c) { return char(std::tolower(c)); });
+            const auto path = Lowercase(sampler.sourcePath);
             const auto stemEnd = path.find_first_of("[.", path.find_last_of("\\/") + 1);
             return stemEnd >= 3 && stemEnd != std::string::npos && path.compare(stemEnd - 3, 3, "_em") == 0;
         };

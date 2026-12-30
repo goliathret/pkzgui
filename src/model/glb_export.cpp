@@ -344,9 +344,7 @@ static void WriteGeometryGlb(const std::string& path,
             mj << ",\"alphaMode\":\"BLEND\"";
         else if (material)
         {
-            std::string name = material->name;
-            for (char& c : name)
-                c = char(std::tolower(static_cast<unsigned char>(c)));
+            const std::string name = Lowercase(material->name);
             if ((!nodes.empty() && material->header.alphaRef) ||
                 name.find("_da") != std::string::npos || name.find("alphatest") != std::string::npos)
                 mj << ",\"alphaMode\":\"MASK\",\"alphaCutoff\":"

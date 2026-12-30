@@ -305,10 +305,7 @@ void ModelPreview::LoadAnimationPreview(const PKPackage& package, const CMChunkR
 
 void ModelPreview::LoadHierarchyPose(const RZHierarchy& skeleton)
 {
-    std::vector<CMTransforms> bind;
-    for (const auto& bone : skeleton.bones)
-        bind.push_back(bone.bind);
-    const auto world = skeleton.WorldPose(bind);
+    const auto world = skeleton.WorldPose(skeleton.BindPose());
     for (size_t i = 0; i < world.size(); ++i)
     {
         const auto& matrix = world[i];
@@ -519,7 +516,7 @@ void ModelPreview::ApplyRetexture(PackageSession& session, size_t index)
     const RZTexture texture = RZTexture::Load(*shown.package, header);
     const auto image = DecodeTextureImage(bytes);
     const bool nativeSize = texture.desc.Is2D() && (image.width > texture.desc.width ||
-        image.height > texture.desc.height || BUDds::ReadU32LE(bytes.data()) == BUDds::FourCC('D', 'D', 'S', ' '));
+        image.height > texture.desc.height || IsDds(bytes));
     ReplaceTexture(session, header, material.retexturePath, nativeSize ? image.width : texture.PreviewWidth(),
         nativeSize ? image.height : texture.desc.height);
     renderDirty = true;

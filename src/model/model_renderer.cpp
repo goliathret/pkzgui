@@ -40,6 +40,7 @@ void main() {
     vNrm = mat3(uModel) * aNrm;
     gl_Position = uMVP * vec4(aPos, 1.0);
 }
+
 )";
 
     const char* const kFragmentShader = R"(
@@ -70,6 +71,7 @@ void main() {
     vec3 specular = 0.25 * specularTerm * vec3(1.0);
     fragColor = vec4(ambient + diffuse + specular, 1.0);
 }
+
 )";
 
     const char* const kGridVertexShader = R"(
@@ -80,6 +82,7 @@ void main() {
     vPos = aPos;
     gl_Position = uMVP * vec4(aPos, 1.0);
 }
+
 )";
 
     const char* const kGridFragmentShader = R"(
@@ -92,6 +95,7 @@ void main() {
     float alpha = uFade ? 1.0 - smoothstep(6.5, 10.0, dist) : 1.0;
     fragColor = vec4(uColor, alpha);
 }
+
 )";
 
     GLuint BuildShader(GLenum type, const char* body)

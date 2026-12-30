@@ -33,10 +33,7 @@ inline size_t RigPrefixLength(const std::string& rig, const std::string& model)
 
 inline double SkinFitError(const RZGeometrySkin& skin, const RZGeometry& geometry, const RZHierarchy& skeleton)
 {
-    std::vector<CMTransforms> bind;
-    for (const auto& bone : skeleton.bones)
-        bind.push_back(bone.bind);
-    const auto world = skeleton.WorldPose(bind);
+    const auto world = skeleton.WorldPose(skeleton.BindPose());
     double total = 0;
     size_t counted = 0;
     for (size_t m = 0; m < geometry.meshes.size() && m < skin.meshes.size(); ++m)

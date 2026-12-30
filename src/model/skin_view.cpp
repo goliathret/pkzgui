@@ -1,5 +1,6 @@
 #include "model/skin_view.h"
 #include "model/model_preview.h"
+#include "platform/platform.h"
 #include "render/gl.h"
 #include "imgui.h"
 #include <algorithm>
@@ -220,9 +221,7 @@ void ModelPreview::DrawSkinControls()
         for (size_t bone = 0; bone < SkinBoneCount(); ++bone)
         {
             const std::string label = BoneLabel(bone);
-            const auto match = std::search(label.begin(), label.end(), filter.begin(), filter.end(),
-                [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
-            if (!filter.empty() && match == label.end())
+            if (!ContainsIgnoreCase(label, filter))
                 continue;
             const size_t count = vertexCountOf(bone);
             ImGui::PushID(int(bone));

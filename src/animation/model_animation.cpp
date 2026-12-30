@@ -76,11 +76,13 @@ void ModelPreview::ApplyAnimation()
         animationSkin->Apply(*animationSkeleton, world, *bindGeometry, geometry);
     renderDirty = true;
 }
+
 void ModelPreview::SetAnimationGrounded(bool enabled)
 {
     animationGrounded = enabled;
     ApplyAnimation();
 }
+
 void ModelPreview::SetAnimationTime(float time)
 {
     if (!animationClip || !std::isfinite(time))
@@ -88,6 +90,7 @@ void ModelPreview::SetAnimationTime(float time)
     animationTime = std::clamp(time, 0.f, AnimationDuration());
     ApplyAnimation();
 }
+
 void ModelPreview::SetAnimationPlaying(bool play)
 {
     if (play && !animationClip)
@@ -108,6 +111,7 @@ void ModelPreview::SetAnimationPlaying(bool play)
         SetAnimationTime(0);
     animationPlaying = play && animationClip && duration > 0;
 }
+
 void ModelPreview::AdvanceAnimation(float seconds)
 {
     if (!animationPlaying || !animationClip)
@@ -128,6 +132,7 @@ void ModelPreview::AdvanceAnimation(float seconds)
     }
     SetAnimationTime(next);
 }
+
 void ModelPreview::ResetAnimation()
 {
     animationPlaying = false;
@@ -139,13 +144,11 @@ void ModelPreview::ResetAnimation()
         geometry.meshes = bindGeometry->meshes;
     if (animationSkeleton)
     {
-        std::vector<CMTransforms> bind;
-        for (const auto& bone : animationSkeleton->bones)
-            bind.push_back(bone.bind);
-        UpdateBonePose(animationSkeleton->WorldPose(bind));
+        UpdateBonePose(animationSkeleton->WorldPose(animationSkeleton->BindPose()));
     }
     renderDirty = true;
 }
+
 void ModelPreview::DrawAnimationControls()
 {
     if (animationRigs.empty() && animationChoices.empty())

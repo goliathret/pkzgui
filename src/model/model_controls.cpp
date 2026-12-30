@@ -164,10 +164,7 @@ void ModelPreview::DrawOverlayControls(bool collapsed, bool insidePopup)
                 const auto& entry = environment->parts[part];
                 if (entry.primitives.empty())
                     continue;
-                const auto match = std::search(
-                    entry.name.begin(), entry.name.end(), filter.begin(), filter.end(),
-                    [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
-                if (!filter.empty() && match == entry.name.end())
+                if (!ContainsIgnoreCase(entry.name, filter))
                     continue;
                 if (ImGui::Selectable(environment->parts[part].name.c_str(), part == environmentPart))
                 {

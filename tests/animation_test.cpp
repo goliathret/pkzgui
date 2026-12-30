@@ -15,6 +15,7 @@ bool Near(float a, float b)
 {
     return std::abs(a - b) < .002f;
 }
+
 RZHierarchy Rig()
 {
     RZHierarchy rig;
@@ -27,6 +28,7 @@ RZHierarchy Rig()
     rig.bones[2].bind.translation = {0, 0, 2, 0};
     return rig;
 }
+
 void PreviewPlacement()
 {
     CMTransforms transform;
@@ -82,6 +84,7 @@ void PreviewPlacement()
     Check(Near(independent.m[3][0], 0) && Near(independent.m[3][1], 0) && Near(independent.m[0][0], 1),
           "An arbitrary root was chosen for independent hierarchies");
 }
+
 void RigMatching()
 {
     Check(RigBaseName("SpiderManAmazing[Hi]") == "spidermanamazing", "Rig names keep their tags");
@@ -91,6 +94,7 @@ void RigMatching()
     Check(RigPrefixLength("SpiderMan2099_Ghost[Hi]", "SpiderManAmazingProdigy[Hi]") == 0,
           "An unrelated rig matched a costume");
 }
+
 RZHierarchy Chain(float first, float step, float last)
 {
     RZHierarchy rig;
@@ -105,6 +109,7 @@ RZHierarchy Chain(float first, float step, float last)
     }
     return rig;
 }
+
 void RigFitting()
 {
     RZGeometry geometry;
@@ -135,6 +140,7 @@ void RigFitting()
     Check(BestFittingRig(skin, geometry, rigs, {0, 3}) == -1, "Two different skeletons that fit alike were not ambiguous");
     Check(BestFittingRig(skin, geometry, rigs, {}) == -1, "A rig was picked from no candidates");
 }
+
 void SkinView()
 {
     float rgb[3];

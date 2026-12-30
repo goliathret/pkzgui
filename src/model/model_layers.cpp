@@ -108,8 +108,7 @@ BUPng::Image ModelPreview::FlattenLayers(size_t index) const
 void ModelPreview::ExportLayers(size_t index, const std::string& path) const
 {
     const BUPng::Image image = FlattenLayers(index);
-    auto extension = std::filesystem::u8path(path).extension().u8string();
-    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return std::tolower(c); });
+    const auto extension = Lowercase(std::filesystem::u8path(path).extension().u8string());
     WriteFile(std::filesystem::u8path(path),
         EncodeImage(extension == ".bmp" ? ImageFormat::Bmp : ImageFormat::Png, image.rgba.data(), image.width, image.height));
 }
