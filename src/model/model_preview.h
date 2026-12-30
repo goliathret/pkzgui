@@ -70,7 +70,6 @@ public:
     void ExportGeometryObj(const std::string& path) const;
     void ExportGeometryGlb(const std::string& path, bool includeAnimation = true) const;
     void SelectAnimationRig(size_t index);
-    void UseRigPackage(std::unique_ptr<PKPackage> package, const std::string& path);
     void LoadRigPackage(const std::string& path);
     std::string RigPackageName() const;
     void SetAnimationGrounded(bool enabled);

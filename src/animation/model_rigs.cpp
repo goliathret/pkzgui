@@ -202,21 +202,16 @@ void ModelPreview::SelectAnimationRig(size_t index)
         Log("Skipped " + std::to_string(skipped) + " animation resources with invalid metadata.");
 }
 
-void ModelPreview::UseRigPackage(std::unique_ptr<PKPackage> package, const std::string& path)
+void ModelPreview::LoadRigPackage(const std::string& path)
 {
-    if (!package || package->rootChunks.empty())
+    auto package = std::make_unique<PKPackage>();
+    package->ReadFromMemoryAutoEndian(ReadFile(std::filesystem::u8path(path)));
+    if (package->rootChunks.empty())
         throw std::runtime_error("The rig package is empty.");
     animationChoices.clear();
     rigPackage = std::move(package);
     rigPackagePath = path;
     shown = {};
-}
-
-void ModelPreview::LoadRigPackage(const std::string& path)
-{
-    auto package = std::make_unique<PKPackage>();
-    package->ReadFromMemoryAutoEndian(ReadFile(std::filesystem::u8path(path)));
-    UseRigPackage(std::move(package), path);
 }
 
 std::string ModelPreview::RigPackageName() const
