@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <functional>
 #include <iterator>
 #include <sstream>
 #include <stdexcept>
@@ -607,53 +606,22 @@ void ModelPreview::ApplyMaterialFlags(PackageSession& session, size_t index, uin
                       resource->GetResourceType() != kCMResourceType_Environment))
         throw std::runtime_error("Select a geometry or environment resource to edit its materials.");
 
-    auto matchesResource = [&](CMChunk& chunk) -> bool {
+    const CMChunk* resourceChunk = session.package->FindChunkIf([&](const CMChunk& chunk) {
         const uint32_t id = chunk.GetMaskedID();
         if ((id != GenSub_Resource && id != Gen_PostLoadData) ||
             (!chunk.FindChild(Geo_Geometry) && !chunk.FindChild(Env_Render)))
             return false;
-        const CMChunk* headerChunk = chunk.FindChild(GenSub_ResourceHeader);
-        if (!headerChunk)
-            return false;
-        const CMChunkResourceHeader candidate(*headerChunk);
-        return candidate.IsSameResource(*resource);
-        };
-
-    CMChunk* resourceChunk = nullptr;
-    for (CMChunk& root : session.package->rootChunks)
-    {
-        if (matchesResource(root))
-        {
-            resourceChunk = &root;
-            break;
-        }
-        std::function<CMChunk*(CMChunk&)> findDesc = [&](CMChunk& node) -> CMChunk* {
-            for (CMChunk& child : node.children)
-            {
-                if (matchesResource(child))
-                    return &child;
-                if (CMChunk* found = findDesc(child))
-                    return found;
-            }
-            return nullptr;
-            };
-        resourceChunk = findDesc(root);
-        if (resourceChunk)
-            break;
-    }
+        const CMChunk* header = chunk.FindChild(GenSub_ResourceHeader);
+        return header && CMChunkResourceHeader(*header).IsSameResource(*resource);
+    });
     if (!resourceChunk)
         throw std::runtime_error("Could not locate the geometry resource chunk for this model.");
 
     std::vector<CMChunk*> materialChunks;
-    std::function<void(CMChunk&)> collect = [&](CMChunk& node) {
-        for (CMChunk& child : node.children)
-        {
-            if (child.GetMaskedID() == Geo_MaterialInfo)
-                materialChunks.push_back(&child);
-            collect(child);
-        }
-        };
-    collect(*resourceChunk);
+    resourceChunk->ForEachDescendant([&](const CMChunk& chunk) {
+        if (chunk.GetMaskedID() == Geo_MaterialInfo)
+            materialChunks.push_back(const_cast<CMChunk*>(&chunk));
+    });
 
     if (index >= materialChunks.size())
         throw std::runtime_error("Material index does not match any Geo_MaterialInfo chunk.");
@@ -663,31 +631,13 @@ void ModelPreview::ApplyMaterialFlags(PackageSession& session, size_t index, uin
     if (matChunk.data.size() < kFlagsOffset + 4)
         throw std::runtime_error("Material chunk is too small to contain materialFlags.");
 
-    uint8_t* p = matChunk.data.data() + kFlagsOffset;
-    if (matChunk.isLittleEndian)
-    {
-        p[0] = uint8_t(flags);
-        p[1] = uint8_t(flags >> 8);
-        p[2] = uint8_t(flags >> 16);
-        p[3] = uint8_t(flags >> 24);
-    }
-    else
-    {
-        p[0] = uint8_t(flags >> 24);
-        p[1] = uint8_t(flags >> 16);
-        p[2] = uint8_t(flags >> 8);
-        p[3] = uint8_t(flags);
-    }
-
+    WriteChunkU32(matChunk, kFlagsOffset, flags);
     geometry.materials[index].flags = flags;
 
     session.MarkEdited("Material flags updated (CELLSHADING / RIM_LIGHTING). Save the package to write to disk.", *resource);
-    Log("Material \"" + geometry.materials[index].name + "\" flags set to 0x" +
-        ([&] {
-            char buf[16];
-            std::snprintf(buf, sizeof(buf), "%08X", flags);
-            return std::string(buf);
-            })());
+    char text[16];
+    std::snprintf(text, sizeof(text), "0x%08X", flags);
+    Log("Material \"" + geometry.materials[index].name + "\" flags set to " + text);
 }
 
 size_t ModelPreview::MaterialMeshCount(size_t material) const
