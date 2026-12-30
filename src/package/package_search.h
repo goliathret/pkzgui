@@ -2,9 +2,11 @@
 #include "Package/PKModPack.h"
 #include "Package/PKPackage.h"
 #include "package/package_sort.h"
+#include <optional>
 #include <string>
 #include <vector>
 
+std::optional<CMChunkResourceHeader> ReadResourceHeader(const CMChunk& chunk);
 std::string PackageResourceTypeName(const CMChunkResourceHeader& resource);
 std::string PackageChunkLabel(const CMChunk& chunk, const PKModPack* mod = nullptr);
 

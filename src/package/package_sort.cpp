@@ -4,25 +4,6 @@
 #include <algorithm>
 #include <tuple>
 
-namespace
-{
-    std::optional<CMChunkResourceHeader> ResourceOf(const CMChunk& chunk)
-    {
-        const CMChunk* header =
-            chunk.GetMaskedID() == GenSub_Resource ? chunk.FindChild(GenSub_ResourceHeader) : nullptr;
-        if (!header)
-            return std::nullopt;
-        try
-        {
-            return CMChunkResourceHeader(*header);
-        }
-        catch (const std::exception&)
-        {
-            return std::nullopt;
-        }
-    }
-}
-
 bool ChunkSorter::Update(const PackageSession& session)
 {
     const SelectionKey current{session.package.get(), nullptr, session.revision};
@@ -46,7 +27,7 @@ uint64_t ChunkSorter::Index(const PackageSession& session, const CMChunk& chunk)
     entry.name = Lowercase(PackageChunkLabel(chunk, session.Mod()));
     entry.type = Lowercase(ToString(chunk.GetIDToEnum()));
     entry.id = chunk.GetMaskedID();
-    if (const auto resource = ResourceOf(chunk))
+    if (const auto resource = chunk.GetMaskedID() == GenSub_Resource ? ReadResourceHeader(chunk) : std::nullopt)
     {
         entry.type = Lowercase(PackageResourceTypeName(*resource));
         entry.id = resource->GetCRC();

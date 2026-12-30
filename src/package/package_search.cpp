@@ -2,7 +2,6 @@
 #include "Resource/ResourceHeader.h"
 #include "platform/platform.h"
 #include <algorithm>
-#include <optional>
 #include <sstream>
 
 namespace
@@ -13,22 +12,22 @@ namespace
         text << "0x" << std::hex << value;
         return text.str();
     }
-
-    std::optional<CMChunkResourceHeader> ReadResourceHeader(const CMChunk& chunk)
-    {
-        const auto* header = chunk.FindChild(GenSub_ResourceHeader);
-        if (!header)
-            return std::nullopt;
-        try
-        {
-            return CMChunkResourceHeader(*header);
-        }
-        catch (const std::exception&)
-        {
-            return std::nullopt;
-        }
-    }
 } // namespace
+
+std::optional<CMChunkResourceHeader> ReadResourceHeader(const CMChunk& chunk)
+{
+    const auto* header = chunk.FindChild(GenSub_ResourceHeader);
+    if (!header)
+        return std::nullopt;
+    try
+    {
+        return CMChunkResourceHeader(*header);
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
+}
 
 std::string PackageResourceTypeName(const CMChunkResourceHeader& resource)
 {
