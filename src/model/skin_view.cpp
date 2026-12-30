@@ -107,12 +107,6 @@ void ModelPreview::SelectBone(int bone)
     renderDirty = true;
 }
 
-void ModelPreview::SetShowSkeleton(bool show)
-{
-    showSkeleton = show;
-    renderDirty = true;
-}
-
 size_t ModelPreview::SkinBoneCount() const
 {
     if (animationSkeleton)

@@ -46,7 +46,6 @@ public:
     void SelectEnvironmentPart(size_t part);
     void SelectMaterial(size_t material);
     size_t EnvironmentPartCount() const { return environment ? environment->parts.size() : 0; }
-    const std::string& EnvironmentPartName(size_t part) const { return environment->parts.at(part).name; }
 
     void LoadRetexture(size_t material, const std::string& path);
     void UsePackageTexture(size_t material);
@@ -70,27 +69,20 @@ public:
     void ApplyLayers(PackageSession& session, size_t material);
     void ExportGeometryObj(const std::string& path) const;
     void ExportGeometryGlb(const std::string& path, bool includeAnimation = true) const;
-    size_t AnimationRigCount() const { return animationRigs.size(); }
-    const std::string& AnimationRigName(size_t index) const { return animationRigs.at(index).name; }
     void SelectAnimationRig(size_t index);
     void UseRigPackage(std::unique_ptr<PKPackage> package, const std::string& path);
     void LoadRigPackage(const std::string& path);
     std::string RigPackageName() const;
     void SetAnimationGrounded(bool enabled);
-    size_t AnimationCount() const { return animationChoices.size(); }
-    const std::string& AnimationName(size_t index) const { return animationChoices.at(index).clip.name; }
     void SelectAnimation(size_t index);
     void ReplaceAnimationFromGlb(PackageSession& session, const std::string& path);
     void SetAnimationTime(float time);
     void SetAnimationPlaying(bool play);
     void ResetAnimation();
     void AdvanceAnimation(float seconds);
-    float AnimationTime() const { return animationTime; }
-    bool AnimationPlaying() const { return animationPlaying; }
     float AnimationDuration() const;
     void SetSkinShading(SkinShading shading);
     void SelectBone(int bone);
-    void SetShowSkeleton(bool show);
     std::string GlbExportSummary() const;
 
     bool IsActive() const { return active && !browsingTexture; }
