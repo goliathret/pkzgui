@@ -523,21 +523,6 @@ std::vector<BUMatrix> GlbAnimation::SampleLocal(const RZHierarchy& skeleton, flo
     return local;
 }
 
-std::vector<BUMatrix> GlbAnimation::SampleWorld(const RZHierarchy& skeleton, float time) const
-{
-    auto local = SampleLocal(skeleton, time);
-    std::vector<BUMatrix> world(local.size());
-    for (size_t i = 0; i < local.size(); ++i)
-    {
-        const uint32_t parent = skeleton.bones[i].parent;
-        if (parent < local.size())
-            world[i] = world[parent] * local[i];
-        else
-            world[i] = local[i];
-    }
-    return world;
-}
-
 GlbAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy& skeleton)
 {
     const GlbFile file = ReadGlb(path);

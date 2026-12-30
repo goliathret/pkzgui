@@ -8,7 +8,6 @@ struct GlbAnimation
     std::string name;
     float duration = 0.f;
     std::vector<BUMatrix> SampleLocal(const RZHierarchy& skeleton, float time) const;
-    std::vector<BUMatrix> SampleWorld(const RZHierarchy& skeleton, float time) const;
     size_t MappedBoneCount() const { return boneToNode.size(); }
 
     struct Vec3Key
