@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <numeric>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
@@ -73,19 +74,37 @@ namespace
         return buf;
     }
 
-    std::string JsonMatrix(const BUMatrix& m)
+    template <typename Item>
+    std::string JsonList(const std::vector<Item>& items)
     {
         std::ostringstream o;
-        o.imbue(std::locale::classic());
         o << '[';
-        for (int r = 0; r < 4; ++r)
-            for (int c = 0; c < 4; ++c)
-            {
-                if (r || c)
-                    o << ',';
-                o << JsonFloat(m.m[r][c]);
-            }
+        for (size_t i = 0; i < items.size(); ++i)
+            o << (i ? "," : "") << items[i];
         o << ']';
+        return o.str();
+    }
+
+    std::string JsonFloats(const float* values, size_t count)
+    {
+        std::vector<std::string> items;
+        for (size_t i = 0; i < count; ++i)
+            items.push_back(JsonFloat(values[i]));
+        return JsonList(items);
+    }
+
+    std::string JsonMatrix(const BUMatrix& m)
+    {
+        return JsonFloats(&m.m[0][0], 16);
+    }
+
+    std::string BufferViewJson(size_t offset, size_t length, int target = 0)
+    {
+        std::ostringstream o;
+        o << "{\"buffer\":0,\"byteOffset\":" << offset << ",\"byteLength\":" << length;
+        if (target)
+            o << ",\"target\":" << target;
+        o << '}';
         return o.str();
     }
 
@@ -156,7 +175,6 @@ namespace
         std::vector<std::string> materialJson;
         std::vector<std::string> meshPrimJson;
         std::vector<std::string> nodeJson;
-        std::vector<std::string> animJson;
 
         Accessor& AddAccessor(size_t offset, size_t count, size_t strideBytes, int componentType,
             const std::string& type, int target = 0)
@@ -172,6 +190,11 @@ namespace
             accessors.push_back(a);
             return accessors.back();
         }
+    };
+
+    struct BoneKeys
+    {
+        std::vector<float> translation, rotation, scale;
     };
 
     void WriteGlb(const std::string& path, const std::string& json, const std::vector<uint8_t>& bin)
@@ -468,16 +491,7 @@ static void WriteGeometryGlb(const std::string& path,
                 continue;
             std::string& nj = b.nodeJson[i];
             nj.pop_back();
-            std::ostringstream ch;
-            ch << ",\"children\":[";
-            for (size_t c = 0; c < children[i].size(); ++c)
-            {
-                if (c)
-                    ch << ',';
-                ch << children[i][c];
-            }
-            ch << "]}";
-            nj += ch.str();
+            nj += ",\"children\":" + JsonList(children[i]) + '}';
         }
 
         std::vector<float> ibm(nb * 16);
@@ -516,6 +530,7 @@ static void WriteGeometryGlb(const std::string& path,
         b.nodeJson.push_back("{\"name\":" + JsonString(geometry.name.empty() ? "mesh" : geometry.name) + ",\"mesh\":0}");
     }
 
+    std::string animation;
     if (clip && skeleton && !skeleton->bones.empty() && sampleHz > 0.f && clip->info.duration > 0.f)
     {
         const size_t nb = skeleton->bones.size();
@@ -526,28 +541,17 @@ static void WriteGeometryGlb(const std::string& path,
         for (int f = 0; f < frameCount; ++f)
             times[size_t(f)] = std::min(duration, float(f) / sampleHz);
 
-        std::vector<float> trans(size_t(frameCount) * nb * 3);
-        std::vector<float> rots(size_t(frameCount) * nb * 4);
-        std::vector<float> scales(size_t(frameCount) * nb * 3);
-        for (int f = 0; f < frameCount; ++f)
+        std::vector<BoneKeys> keys(nb);
+        for (float time : times)
         {
-            const auto pose = clip->Sample(*skeleton, times[size_t(f)]);
+            const auto pose = clip->Sample(*skeleton, time);
             for (size_t i = 0; i < nb; ++i)
             {
                 float t[3], q[4], s[3];
-                const BUMatrix mat = (i < pose.size()) ? pose[i].Matrix() : skeleton->bones[i].bind.Matrix();
-                Decompose(mat, t, q, s);
-                const size_t base = size_t(f) * nb + i;
-                trans[base * 3 + 0] = t[0];
-                trans[base * 3 + 1] = t[1];
-                trans[base * 3 + 2] = t[2];
-                rots[base * 4 + 0] = q[0];
-                rots[base * 4 + 1] = q[1];
-                rots[base * 4 + 2] = q[2];
-                rots[base * 4 + 3] = q[3];
-                scales[base * 3 + 0] = s[0];
-                scales[base * 3 + 1] = s[1];
-                scales[base * 3 + 2] = s[2];
+                Decompose(i < pose.size() ? pose[i].Matrix() : skeleton->bones[i].bind.Matrix(), t, q, s);
+                keys[i].translation.insert(keys[i].translation.end(), t, t + 3);
+                keys[i].rotation.insert(keys[i].rotation.end(), q, q + 4);
+                keys[i].scale.insert(keys[i].scale.end(), s, s + 3);
             }
         }
 
@@ -557,225 +561,94 @@ static void WriteGeometryGlb(const std::string& path,
         b.accessors[timeAcc].min3[0] = times.front();
         b.accessors[timeAcc].max3[0] = times.back();
 
-        std::ostringstream channels, samplers;
-        channels << '[';
-        samplers << '[';
-        int samplerIdx = 0;
+        std::vector<std::string> channels, samplers;
         for (size_t i = 0; i < nb; ++i)
         {
-            std::vector<float> bt(size_t(frameCount) * 3);
-            std::vector<float> br(size_t(frameCount) * 4);
-            std::vector<float> bs(size_t(frameCount) * 3);
-            for (int f = 0; f < frameCount; ++f)
-            {
-                const size_t base = size_t(f) * nb + i;
-                bt[size_t(f) * 3 + 0] = trans[base * 3 + 0];
-                bt[size_t(f) * 3 + 1] = trans[base * 3 + 1];
-                bt[size_t(f) * 3 + 2] = trans[base * 3 + 2];
-                br[size_t(f) * 4 + 0] = rots[base * 4 + 0];
-                br[size_t(f) * 4 + 1] = rots[base * 4 + 1];
-                br[size_t(f) * 4 + 2] = rots[base * 4 + 2];
-                br[size_t(f) * 4 + 3] = rots[base * 4 + 3];
-                bs[size_t(f) * 3 + 0] = scales[base * 3 + 0];
-                bs[size_t(f) * 3 + 1] = scales[base * 3 + 1];
-                bs[size_t(f) * 3 + 2] = scales[base * 3 + 2];
-            }
-            const size_t tOff = b.bin.Append(bt.data(), bt.size());
+            const size_t tOff = b.bin.Append(keys[i].translation.data(), keys[i].translation.size());
             const int tAcc = b.AddAccessor(tOff, size_t(frameCount), 12, 5126, "VEC3").index;
-            const size_t rOff = b.bin.Append(br.data(), br.size());
+            const size_t rOff = b.bin.Append(keys[i].rotation.data(), keys[i].rotation.size());
             const int rAcc = b.AddAccessor(rOff, size_t(frameCount), 16, 5126, "VEC4").index;
-            const size_t sOff = b.bin.Append(bs.data(), bs.size());
+            const size_t sOff = b.bin.Append(keys[i].scale.data(), keys[i].scale.size());
             const int sAcc = b.AddAccessor(sOff, size_t(frameCount), 12, 5126, "VEC3").index;
 
-            auto addChan = [&](const char* path, int input, int output) {
-                if (samplerIdx)
-                {
-                    samplers << ',';
-                    channels << ',';
-                }
-                samplers << "{\"input\":" << input << ",\"output\":" << output
-                    << ",\"interpolation\":\"LINEAR\"}";
-                channels << "{\"sampler\":" << samplerIdx << ",\"target\":{\"node\":"
-                    << i << ",\"path\":\"" << path << "\"}}";
-                ++samplerIdx;
+            auto addChan = [&](const char* path, int output) {
+                channels.push_back("{\"sampler\":" + std::to_string(samplers.size()) + ",\"target\":{\"node\":" +
+                    std::to_string(i) + ",\"path\":\"" + path + "\"}}");
+                samplers.push_back("{\"input\":" + std::to_string(timeAcc) + ",\"output\":" + std::to_string(output) +
+                    ",\"interpolation\":\"LINEAR\"}");
                 };
-            addChan("translation", timeAcc, tAcc);
-            addChan("rotation", timeAcc, rAcc);
-            addChan("scale", timeAcc, sAcc);
+            addChan("translation", tAcc);
+            addChan("rotation", rAcc);
+            addChan("scale", sAcc);
         }
-        channels << ']';
-        samplers << ']';
-
-        std::ostringstream aj;
-        aj << "{\"name\":" << JsonString(clip->name) << ",\"samplers\":" << samplers.str()
-            << ",\"channels\":" << channels.str() << '}';
-        b.animJson.push_back(aj.str());
+        animation = "{\"name\":" + JsonString(clip->name) + ",\"samplers\":" + JsonList(samplers) + ",\"channels\":" +
+            JsonList(channels) + '}';
     }
 
-    std::ostringstream views;
-    views << '[';
-    bool firstView = true;
-    auto emitView = [&](size_t offset, size_t length, int target ) {
-        if (!firstView)
-            views << ',';
-        firstView = false;
-        views << "{\"buffer\":0,\"byteOffset\":" << offset << ",\"byteLength\":" << length;
-        if (target)
-            views << ",\"target\":" << target;
-        views << '}';
-        };
-    for (const auto& iv : imageViews)
-        emitView(iv.offset, iv.length, 0);
-    const int accessorViewBase = int(imageViews.size());
-    for (const Accessor& a : b.accessors)
-        emitView(a.offset, a.byteLength, a.target);
-    views << ']';
-
-    std::ostringstream accJson;
-    accJson << '[';
-    for (size_t i = 0; i < b.accessors.size(); ++i)
+    std::vector<std::string> views, accessors, images, textureJson;
+    for (size_t i = 0; i < imageViews.size(); ++i)
     {
-        const Accessor& a = b.accessors[i];
-        if (i)
-            accJson << ',';
-        accJson << "{\"bufferView\":" << (accessorViewBase + int(i))
-            << ",\"componentType\":" << a.componentType
-            << ",\"count\":" << a.count
-            << ",\"type\":\"" << a.type << '"';
+        const std::string index = std::to_string(i);
+        views.push_back(BufferViewJson(imageViews[i].offset, imageViews[i].length));
+        images.push_back("{\"name\":" + JsonString(imageViews[i].name) + ",\"mimeType\":\"image/png\",\"bufferView\":" +
+            index + '}');
+        textureJson.push_back("{\"source\":" + index + '}');
+    }
+    for (const Accessor& a : b.accessors)
+    {
+        std::ostringstream json;
+        json << "{\"bufferView\":" << views.size() << ",\"componentType\":" << a.componentType
+            << ",\"count\":" << a.count << ",\"type\":\"" << a.type << '"';
         if (a.hasMinMax)
         {
-            if (a.type == "SCALAR")
-                accJson << ",\"min\":[" << JsonFloat(a.min3[0]) << "],\"max\":[" << JsonFloat(a.max3[0]) << ']';
-            else if (a.type == "VEC3")
-                accJson << ",\"min\":[" << JsonFloat(a.min3[0]) << ',' << JsonFloat(a.min3[1]) << ','
-                << JsonFloat(a.min3[2]) << "],\"max\":[" << JsonFloat(a.max3[0]) << ','
-                << JsonFloat(a.max3[1]) << ',' << JsonFloat(a.max3[2]) << ']';
+            const size_t count = a.type == "SCALAR" ? 1 : 3;
+            json << ",\"min\":" << JsonFloats(a.min3, count) << ",\"max\":" << JsonFloats(a.max3, count);
         }
-        accJson << '}';
+        json << '}';
+        accessors.push_back(json.str());
+        views.push_back(BufferViewJson(a.offset, a.byteLength, a.target));
     }
-    accJson << ']';
 
-    std::ostringstream images;
-    images << '[';
-    for (size_t i = 0; i < imageViews.size(); ++i)
+    std::vector<std::string> meshJson;
+    for (const GlbMeshRange& mesh : meshes)
     {
-        if (i)
-            images << ',';
-        images << "{\"name\":" << JsonString(imageViews[i].name)
-            << ",\"mimeType\":\"image/png\",\"bufferView\":" << i << '}';
-    }
-    images << ']';
-
-    std::ostringstream texs;
-    texs << '[';
-    for (size_t i = 0; i < imageViews.size(); ++i)
-    {
-        if (i)
-            texs << ',';
-        texs << "{\"source\":" << i << '}';
-    }
-    texs << ']';
-
-    std::ostringstream mats;
-    mats << '[';
-    for (size_t i = 0; i < b.materialJson.size(); ++i)
-    {
-        if (i)
-            mats << ',';
-        mats << b.materialJson[i];
-    }
-    mats << ']';
-
-    std::ostringstream meshJson;
-    meshJson << '[';
-    for (size_t i = 0; i < meshes.size(); ++i)
-    {
-        const auto& mesh = meshes[i];
         if (mesh.firstPrimitive > b.meshPrimJson.size() ||
             mesh.primitiveCount > b.meshPrimJson.size() - mesh.firstPrimitive)
             throw std::runtime_error("Invalid scene mesh range.");
-        if (i)
-            meshJson << ',';
-        meshJson << "{\"name\":" << JsonString(mesh.name) << ",\"primitives\":[";
-        bool first = true;
-        for (size_t j = 0; j < mesh.primitiveCount; ++j)
-        {
-            const auto& primitive = b.meshPrimJson[mesh.firstPrimitive + j];
-            if (primitive.empty())
-                continue;
-            if (!first)
-                meshJson << ',';
-            meshJson << primitive;
-            first = false;
-        }
-        if (first)
+        std::vector<std::string> primitives;
+        for (size_t i = 0; i < mesh.primitiveCount; ++i)
+            if (const auto& primitive = b.meshPrimJson[mesh.firstPrimitive + i]; !primitive.empty())
+                primitives.push_back(primitive);
+        if (primitives.empty())
             throw std::runtime_error("No exportable primitives in " + mesh.name);
-        meshJson << "]}";
+        meshJson.push_back("{\"name\":" + JsonString(mesh.name) + ",\"primitives\":" + JsonList(primitives) + '}');
     }
-    meshJson << ']';
-
-    std::ostringstream nodeJson;
-    nodeJson << '[';
-    for (size_t i = 0; i < b.nodeJson.size(); ++i)
-    {
-        if (i)
-            nodeJson << ',';
-        nodeJson << b.nodeJson[i];
-    }
-    nodeJson << ']';
-
-    std::ostringstream sceneNodes;
-    sceneNodes << '[';
-    for (size_t i = 0; i < sceneRoots.size(); ++i)
-    {
-        if (i)
-            sceneNodes << ',';
-        sceneNodes << sceneRoots[i];
-    }
-    sceneNodes << ']';
 
     std::ostringstream root;
     root << '{'
         << "\"asset\":{\"version\":\"2.0\",\"generator\":\"pkzgui gltf_export\"},"
         << "\"scene\":0,"
-        << "\"scenes\":[{\"nodes\":" << sceneNodes.str() << "}],"
-        << "\"nodes\":" << nodeJson.str() << ','
-        << "\"meshes\":" << meshJson.str() << ','
-        << "\"materials\":" << mats.str() << ','
-        << "\"accessors\":" << accJson.str() << ','
-        << "\"bufferViews\":" << views.str() << ','
+        << "\"scenes\":[{\"nodes\":" << JsonList(sceneRoots) << "}],"
+        << "\"nodes\":" << JsonList(b.nodeJson) << ','
+        << "\"meshes\":" << JsonList(meshJson) << ','
+        << "\"materials\":" << JsonList(b.materialJson) << ','
+        << "\"accessors\":" << JsonList(accessors) << ','
+        << "\"bufferViews\":" << JsonList(views) << ','
         << "\"buffers\":[{\"byteLength\":" << b.bin.bytes.size() << "}]";
 
     if (hasEmissiveStrength)
         root << ",\"extensionsUsed\":[\"KHR_materials_emissive_strength\"]";
-    if (!imageViews.empty())
-    {
-        root << ",\"images\":" << images.str();
-        root << ",\"textures\":" << texs.str();
-    }
+    if (!images.empty())
+        root << ",\"images\":" << JsonList(images) << ",\"textures\":" << JsonList(textureJson);
     if (inverseBindAccessor >= 0)
     {
-        root << ",\"skins\":[{\"joints\":[";
-        for (size_t i = 0; i < skeleton->bones.size(); ++i)
-        {
-            if (i)
-                root << ',';
-            root << i;
-        }
-        root << "],\"inverseBindMatrices\":" << inverseBindAccessor
+        std::vector<size_t> joints(skeleton->bones.size());
+        std::iota(joints.begin(), joints.end(), size_t(0));
+        root << ",\"skins\":[{\"joints\":" << JsonList(joints) << ",\"inverseBindMatrices\":" << inverseBindAccessor
             << ",\"skeleton\":" << sceneRoots.front() << "}]";
     }
-    if (!b.animJson.empty())
-    {
-        root << ",\"animations\":[";
-        for (size_t i = 0; i < b.animJson.size(); ++i)
-        {
-            if (i)
-                root << ',';
-            root << b.animJson[i];
-        }
-        root << ']';
-    }
+    if (!animation.empty())
+        root << ",\"animations\":[" << animation << ']';
     root << '}';
 
     WriteGlb(path, root.str(), b.bin.bytes);
