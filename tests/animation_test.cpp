@@ -1,6 +1,6 @@
 #include "animation/animation_placement.h"
 #include "animation/rig_match.h"
-#include "model/gltf_export.h"
+#include "model/glb_export.h"
 #include "model/skin_view.h"
 #include <cmath>
 #include <cstdio>

@@ -73,7 +73,7 @@ std::vector<uint32_t> PackageCatalog::LoadOrder(uint32_t id) const
     return order;
 }
 
-std::filesystem::path CatalogPackagePath(const std::filesystem::path& directory, const std::string& name)
+std::filesystem::path FindCatalogPackage(const std::filesystem::path& directory, const std::string& name)
 {
     if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
         return {};

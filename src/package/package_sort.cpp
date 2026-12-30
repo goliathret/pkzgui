@@ -56,7 +56,7 @@ uint64_t ChunkSorter::Index(const PackageSession& session, const CMChunk& chunk)
     {
         entry.type = Lowercase(PackageResourceTypeName(*resource));
         entry.id = resource->GetCRC();
-        entry.edited = session.EditStamp(*resource);
+        entry.edited = session.EditRevision(*resource);
     }
     for (const CMChunk& child : chunk.children)
         entry.edited = std::max(entry.edited, Index(session, child));

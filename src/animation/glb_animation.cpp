@@ -392,7 +392,7 @@ BUMatrix ComposeTRS(const float t[3], const float q[4], const float s[3])
 
 float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
-void SampleVec3(const std::vector<GlbImportedAnimation::Vec3Key>& keys, float time, float out[3])
+void SampleVec3(const std::vector<GlbAnimation::Vec3Key>& keys, float time, float out[3])
 {
     if (keys.empty())
     {
@@ -450,7 +450,7 @@ void NlerpQuat(const float a[4], const float b[4], float u, float out[4])
     }
 }
 
-void SampleQuat(const std::vector<GlbImportedAnimation::QuatKey>& keys, float time, float out[4])
+void SampleQuat(const std::vector<GlbAnimation::QuatKey>& keys, float time, float out[4])
 {
     if (keys.empty())
     {
@@ -493,7 +493,7 @@ std::string NormalizeBoneName(std::string name)
 
 } // namespace
 
-std::vector<BUMatrix> GlbImportedAnimation::SampleLocal(const RZHierarchy& skeleton, float time) const
+std::vector<BUMatrix> GlbAnimation::SampleLocal(const RZHierarchy& skeleton, float time) const
 {
     std::vector<BUMatrix> local(skeleton.bones.size());
     for (size_t i = 0; i < skeleton.bones.size(); ++i)
@@ -523,7 +523,7 @@ std::vector<BUMatrix> GlbImportedAnimation::SampleLocal(const RZHierarchy& skele
     return local;
 }
 
-std::vector<BUMatrix> GlbImportedAnimation::SampleWorld(const RZHierarchy& skeleton, float time) const
+std::vector<BUMatrix> GlbAnimation::SampleWorld(const RZHierarchy& skeleton, float time) const
 {
     auto local = SampleLocal(skeleton, time);
     std::vector<BUMatrix> world(local.size());
@@ -538,7 +538,7 @@ std::vector<BUMatrix> GlbImportedAnimation::SampleWorld(const RZHierarchy& skele
     return world;
 }
 
-GlbImportedAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy& skeleton)
+GlbAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy& skeleton)
 {
     const GlbFile file = ReadGlb(path);
     const auto* nodes = file.root.Get("nodes");
@@ -557,7 +557,7 @@ GlbImportedAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy
             nodeByName[NormalizeBoneName(name)] = int(i);
     }
 
-    GlbImportedAnimation out;
+    GlbAnimation out;
     out.tracks.resize(skeleton.bones.size());
     out.boneToNode.assign(skeleton.bones.size(), -1);
     size_t mapped = 0;

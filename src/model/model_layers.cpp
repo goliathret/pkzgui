@@ -21,10 +21,10 @@ BUPng::Image ModelPreview::LayerBase(size_t index) const
 void ModelPreview::InvalidateLayerBase(size_t index)
 {
     materials.at(index).layerBase = {};
-    LayersChanged(index);
+    InvalidateLayers(index);
 }
 
-void ModelPreview::LayersChanged(size_t index)
+void ModelPreview::InvalidateLayers(size_t index)
 {
     MaterialState& material = materials.at(index);
     material.compositeDirty = true;
@@ -63,7 +63,7 @@ void ModelPreview::AddLayer(size_t index, TextureLayer layer)
     auto& layers = materials[index].layers;
     layers.push_back(std::move(layer));
     selectedLayer = int(layers.size()) - 1;
-    LayersChanged(index);
+    InvalidateLayers(index);
     textured = true;
 }
 
@@ -84,7 +84,7 @@ void ModelPreview::RemoveLayer(size_t index, size_t layer)
         return;
     layers.erase(layers.begin() + std::ptrdiff_t(layer));
     selectedLayer = std::min(selectedLayer, int(layers.size()) - 1);
-    LayersChanged(index);
+    InvalidateLayers(index);
 }
 
 void ModelPreview::MoveLayer(size_t index, size_t layer, int direction)
@@ -95,7 +95,7 @@ void ModelPreview::MoveLayer(size_t index, size_t layer, int direction)
         return;
     std::swap(layers[layer], layers[size_t(target)]);
     selectedLayer = target;
-    LayersChanged(index);
+    InvalidateLayers(index);
 }
 
 BUPng::Image ModelPreview::FlattenLayers(size_t index) const
@@ -123,6 +123,6 @@ void ModelPreview::ApplyLayers(PackageSession& session, size_t index)
     const auto image = FlattenLayers(index);
     ReplaceTexture(session, header, image, image.width, image.height);
     materials[index].layers.clear();
-    LayersChanged(index);
+    InvalidateLayers(index);
     Log("Layers flattened into " + header.GetName() + ". Save the package to write to disk.");
 }

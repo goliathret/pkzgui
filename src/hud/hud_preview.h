@@ -30,15 +30,15 @@ public:
         float pivotX = 0;
         float pivotY = 0;
         float cornerColors[16]{};
-        uint32_t textureId = 0;
+        uint32_t textureCRC = 0;
         float uv[8]{};
         float maskUv[8]{};
         uint32_t textureId3 = 0;
         uint32_t maskTextureId = 0;
         uint32_t flags = 0;
         unsigned int glTexture = 0;
-        uint32_t texWidth = 0;
-        uint32_t texHeight = 0;
+        uint32_t textureWidth = 0;
+        uint32_t textureHeight = 0;
         std::string textureName;
     };
 

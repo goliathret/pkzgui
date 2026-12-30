@@ -22,7 +22,7 @@ const CMChunk* SelectedStringTable(const PackageSession& session)
     return post && post->GetMaskedID() == Gen_PostLoadData ? post->FindChild(StringTable) : nullptr;
 }
 
-RZStringTable ReadStrings(const CMChunk& table)
+RZStringTable ReadStringTable(const CMChunk& table)
 {
     const auto* header = table.FindChild(StringTable_Header);
     const auto* text = table.FindChild(StringTable_Data);
@@ -56,7 +56,7 @@ void EditString(PackageSession& session, size_t entry, size_t substring, const s
     const auto owner = session.SelectedResource();
     if (!table || !owner)
         throw std::runtime_error("Select a string table resource first.");
-    auto strings = ReadStrings(*table);
+    auto strings = ReadStringTable(*table);
     auto& value = strings.entries.at(entry).subs.at(substring).text;
     auto replacement = RZStringTable::FromUtf8(utf8);
     if (utf8.find('\0') != std::string::npos || RZStringTable::ToUtf8(replacement) != utf8)

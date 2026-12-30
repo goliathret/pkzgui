@@ -98,7 +98,7 @@ const char* ModFileKindName(Kind kind)
     }
 }
 
-Kind DetectModFile(const PKModPack::File& file)
+Kind DetectModFileKind(const PKModPack::File& file)
 {
     if (!file.chunk)
         return Kind::Binary;
@@ -120,7 +120,7 @@ ModFileContents LoadModFile(const PKModPack::File& file)
         throw std::runtime_error("The pack does not hold " + file.path + ".");
     const auto& bytes = file.chunk->data;
     ModFileContents contents;
-    contents.kind = DetectModFile(file);
+    contents.kind = DetectModFileKind(file);
     switch (contents.kind)
     {
     case Kind::Text:
@@ -148,7 +148,7 @@ std::string ListModFiles(const PKModPack& pack)
     for (const auto& file : pack.Files())
     {
         list += file.path + "  (";
-        list += file.chunk ? std::string(ModFileKindName(DetectModFile(file))) + ", " +
+        list += file.chunk ? std::string(ModFileKindName(DetectModFileKind(file))) + ", " +
                                  std::to_string(file.chunk->data.size()) + " bytes"
                            : "missing";
         list += file.chunk && !file.intact ? ", damaged)\n" : ")\n";

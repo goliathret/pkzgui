@@ -97,7 +97,7 @@ private:
     unsigned int msaaFramebuffer = 0;
     unsigned int msaaColorBuffer = 0;
     unsigned int msaaDepthBuffer = 0;
-    int msaaSamples = 4;
+    int kMsaaSamples = 4;
 
     unsigned int gridProgram = 0;
     unsigned int gridVAO = 0;

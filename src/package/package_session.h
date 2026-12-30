@@ -42,7 +42,7 @@ struct PackageSession
 
     std::optional<CMChunkResourceHeader> SelectedResource() const;
     void MarkEdited(std::string message, const CMChunkResourceHeader& resource);
-    uint64_t EditStamp(const CMChunkResourceHeader& resource) const;
+    uint64_t EditRevision(const CMChunkResourceHeader& resource) const;
 
 private:
     void Read(const std::vector<uint8_t>& bytes, const PackageSource& source);

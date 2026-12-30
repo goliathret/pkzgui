@@ -48,7 +48,7 @@ namespace
 #endif
     };
     constexpr MenuItem kEditItems[] = {
-        {"Find in package...", "Ctrl+F", Command::FindPackage},
+        {"Find in package...", "Ctrl+F", Command::FindInPackage},
         {"Edit selected field...", "Enter"},
     };
     constexpr MenuItem kViewItems[] = {
@@ -60,8 +60,8 @@ namespace
         {"Dark mode", nullptr, Command::ToggleTheme},
     };
     constexpr MenuItem kTextureItems[] = {
-        {"Extract texture (PNG)...", nullptr, Command::ExtractTexture},
-        {"Replace texture (PNG)...", nullptr, Command::ReplaceTexture},
+        {"Extract texture (PNG)...", nullptr, Command::ExtractTexturePng},
+        {"Replace texture (PNG)...", nullptr, Command::ReplaceTexturePng},
         {"Extract texture (BMP)...", nullptr, Command::ExtractTextureBmp},
         {"Replace texture (BMP)...", nullptr, Command::ReplaceTextureBmp},
         {"Extract texture (DDS)...", nullptr, Command::ExtractTextureDds},
@@ -98,7 +98,7 @@ namespace
     };
 }
 
-bool AppMenu::Init(GLFWwindow* window)
+bool AppMenu::Initialize(GLFWwindow* window)
 {
     enabled[Index(Command::OpenPackage)] = true;
     enabled[Index(Command::ToggleTheme)] = true;
@@ -141,7 +141,7 @@ bool AppMenu::Init(GLFWwindow* window)
                 SetMenuShortcut(handle, "o");
             if (item.command == Command::Save)
                 SetMenuShortcut(handle, "s");
-            if (item.command == Command::FindPackage)
+            if (item.command == Command::FindInPackage)
                 SetMenuShortcut(handle, "f");
 #endif
         }

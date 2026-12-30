@@ -220,7 +220,7 @@ void Workspace::DrawDialogs()
     DrawReplaceTextureDialog();
     DrawModelPictureDialog();
     DrawExtractAllDialog();
-    DrawSceneDependencies();
+    DrawDependencyDialog();
     DrawErrorDialog();
 }
 
@@ -520,9 +520,9 @@ void Workspace::DrawInspectorTitle()
             ImGui::TextDisabled("Texture");
             ImGui::TableNextColumn();
             ImGui::BeginDisabled(!IsReady() || !texturePreview.IsActive());
-            Execute(TextureFormatButton("Import", Command::ReplaceTexture, Command::ReplaceTextureBmp, Command::ReplaceTextureDds));
+            Execute(TextureFormatButton("Import", Command::ReplaceTexturePng, Command::ReplaceTextureBmp, Command::ReplaceTextureDds));
             ImGui::SameLine();
-            Execute(TextureFormatButton("Export", Command::ExtractTexture, Command::ExtractTextureBmp, Command::ExtractTextureDds));
+            Execute(TextureFormatButton("Export", Command::ExtractTexturePng, Command::ExtractTextureBmp, Command::ExtractTextureDds));
             ImGui::EndDisabled();
             ImGui::EndTable();
         }

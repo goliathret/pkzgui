@@ -39,12 +39,10 @@ endif()
 
 add_library(pkzgui_lib STATIC
     animation/animation_placement.cpp
-    animation/rig_mapping.cpp
-    animation/model_animation.cpp
     animation/glb_animation.cpp
     animation/hanim_encode.cpp
-    scene/scene_preview.cpp
-    scene/effect_preview.cpp
+    animation/model_animation.cpp
+    animation/model_rigs.cpp
     app/app_menu.cpp
     app/application.cpp
     audio/audio.cpp
@@ -52,11 +50,11 @@ add_library(pkzgui_lib STATIC
     game/game_launcher.cpp
     game/game_session.cpp
     hud/hud_preview.cpp
-    model/environment_export.cpp
-    model/gltf_export.cpp
     mod/mod_file.cpp
     mod/mod_preview.cpp
     mod/wasm_summary.cpp
+    model/environment_export.cpp
+    model/glb_export.cpp
     model/model_controls.cpp
     model/model_inspector.cpp
     model/model_layers.cpp
@@ -75,15 +73,17 @@ add_library(pkzgui_lib STATIC
     package/string_table.cpp
     platform/platform.cpp
     render/gl.cpp
+    scene/scene_effects.cpp
+    scene/scene_preview.cpp
     texture/texture.cpp
     texture/texture_layers.cpp
     ui/string_editor.cpp
     ui/widgets.cpp
     ui/workspace.cpp
-    ui/workspace_commands.cpp
-    ui/workspace_scene.cpp
     ui/workspace_assets.cpp
-    ui/workspace_catalog.cpp)
+    ui/workspace_catalog.cpp
+    ui/workspace_commands.cpp
+    ui/workspace_scene.cpp)
 target_include_directories(pkzgui_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(pkzgui_lib PUBLIC pkzlib imgui nfd miniaudio Threads::Threads)
 target_compile_features(pkzgui_lib PUBLIC cxx_std_17)

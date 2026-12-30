@@ -123,7 +123,7 @@ bool Application::Initialize()
 {
     glfwSetErrorCallback(ReportGlfwError);
     glfwReady = glfwInit() == GLFW_TRUE;
-    if (!glfwReady || !CreateMainWindow() || !InitializeImGui() || !menu.Init(window))
+    if (!glfwReady || !CreateMainWindow() || !InitializeImGui() || !menu.Initialize(window))
         return false;
     launcher = std::make_unique<GameLauncher>(window);
     launcher->Load();
@@ -167,7 +167,7 @@ bool Application::InitializeImGui()
 void Application::Open(const std::string& path)
 {
     if (gameSession)
-        gameSession->OpenPackagePath(path);
+        gameSession->Open(path);
     else
     {
         soloMode = true;
@@ -219,8 +219,8 @@ void Application::Run()
             soloMode = launcher->TakeSoloRequest();
             menu.SetEnabled(Command::OpenPackage, true);
             for (Command command : {Command::MergePackage, Command::Save, Command::SaveAs,
-                     Command::SaveDecompressed, Command::ExtractAll, Command::FindPackage,
-                     Command::ExtractTexture, Command::ReplaceTexture,
+                     Command::SaveDecompressed, Command::ExtractAll, Command::FindInPackage,
+                     Command::ExtractTexturePng, Command::ReplaceTexturePng,
                      Command::ExtractTextureBmp, Command::ReplaceTextureBmp, Command::ExtractTextureDds,
                      Command::ReplaceTextureDds, Command::ExtractAudio, Command::PlayAudio, Command::PlayCutscene})
                 menu.SetEnabled(command, false);
@@ -254,7 +254,7 @@ Command Application::PollShortcuts() const
     if (ImGui::IsKeyPressed(ImGuiKey_S, false))
         return Command::Save;
     if (ImGui::IsKeyPressed(ImGuiKey_F, false))
-        return Command::FindPackage;
+        return Command::FindInPackage;
     return Command::None;
 }
 

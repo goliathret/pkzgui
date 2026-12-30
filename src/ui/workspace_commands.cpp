@@ -77,7 +77,7 @@ void Workspace::Execute(Command command)
         case Command::SaveDecompressed:
             SavePackage(command);
             break;
-        case Command::FindPackage:
+        case Command::FindInPackage:
             focusSearch = true;
             break;
         case Command::OpenModPackage:
@@ -89,10 +89,10 @@ void Workspace::Execute(Command command)
         case Command::ExtractAll:
             BeginExtractAll();
             break;
-        case Command::ExtractTexture:
+        case Command::ExtractTexturePng:
             ExtractSelectedTexture(ImageFormat::Png);
             break;
-        case Command::ReplaceTexture:
+        case Command::ReplaceTexturePng:
             BeginTextureReplacement(ImageFormat::Png);
             break;
         case Command::ExtractTextureBmp:
@@ -143,8 +143,8 @@ void Workspace::UpdateMenus(AppMenu& menu) const
     menu.SetEnabled(Command::SaveDecompressed, ready && hasPackage);
     menu.SetEnabled(Command::ExtractAll, ready && hasPackage);
     menu.SetEnabled(Command::ExtractModFile, ready && session.mod && session.mod->Find(session.selected));
-    menu.SetEnabled(Command::FindPackage, ready && hasPackage);
-    for (Command command : {Command::ExtractTexture, Command::ReplaceTexture, Command::ExtractTextureBmp,
+    menu.SetEnabled(Command::FindInPackage, ready && hasPackage);
+    for (Command command : {Command::ExtractTexturePng, Command::ReplaceTexturePng, Command::ExtractTextureBmp,
              Command::ReplaceTextureBmp})
         menu.SetEnabled(command, textureSelected);
     menu.SetEnabled(Command::ExtractTextureDds, textureSelected);
@@ -252,7 +252,7 @@ void Workspace::RefreshSelection()
     hudPreview.Update(session, dependencies);
     modPreview.Update(session);
     if (refreshAssets)
-        RefreshAssetLayout(changed, dependencies);
+        RefreshAssetReferences(changed, dependencies);
 }
 
 const PackageSession& Workspace::PackageAt(size_t index) const
@@ -381,7 +381,7 @@ void Workspace::ExtractSelectedModFile()
         throw std::runtime_error("Select a file of a mod first.");
     const std::string name = SanitizeFileName(FileName(file->path));
     const size_t dot = name.rfind('.');
-    const auto path = PickSaveFile(window, ModFileKindName(DetectModFile(*file)),
+    const auto path = PickSaveFile(window, ModFileKindName(DetectModFileKind(*file)),
         dot == std::string::npos ? "bin" : name.c_str() + dot + 1, name);
     if (path.empty())
         return;
@@ -481,7 +481,7 @@ void Workspace::BeginTextureReplacement(ImageFormat format)
             height = int(image.height);
         }
     }
-    replacement = PendingReplacement{path, width, height, format == ImageFormat::Dds};
+    replacement = TextureReplacement{path, width, height, format == ImageFormat::Dds};
 }
 
 void Workspace::ApplyTextureReplacement()

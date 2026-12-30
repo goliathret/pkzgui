@@ -15,9 +15,9 @@ enum class Command
     ExtractAll,
     ExtractModFile,
     OpenModPackage,
-    FindPackage,
-    ExtractTexture,
-    ReplaceTexture,
+    FindInPackage,
+    ExtractTexturePng,
+    ReplaceTexturePng,
     ExtractTextureDds,
     ReplaceTextureDds,
     ExtractTextureBmp,
@@ -41,7 +41,7 @@ constexpr std::size_t Index(Command command)
 class AppMenu
 {
 public:
-    bool Init(GLFWwindow* window);
+    bool Initialize(GLFWwindow* window);
     void Shutdown();
     Command DrawAndPoll();
     void SetEnabled(Command command, bool enabled);

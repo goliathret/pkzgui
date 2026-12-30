@@ -235,7 +235,7 @@ void PackageSession::MarkEdited(std::string message, const CMChunkResourceHeader
         edit->second = revision;
 }
 
-uint64_t PackageSession::EditStamp(const CMChunkResourceHeader& resource) const
+uint64_t PackageSession::EditRevision(const CMChunkResourceHeader& resource) const
 {
     for (const auto& [edited, stamp] : edits)
         if (edited.IsSameResource(resource))

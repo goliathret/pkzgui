@@ -29,12 +29,12 @@ ModelPictureRequest BeginModelPicture(const PackageSession& session)
 
     const auto geometry = RZGeometry::Load(*session.package, *resource);
     for (size_t i = 0; i < geometry.materials.size(); ++i)
-        if (!RZModelPicture::Donors(*session.package, *resource, i).empty())
+        if (!RZModelPicture::FindDonors(*session.package, *resource, i).empty())
             request.materials.emplace_back(i, geometry.materials[i].name);
     if (request.materials.empty())
         throw std::runtime_error("No picture material in this package fits " + resource->GetName() + ".");
 
-    for (const auto& header : RZModelPicture::UnusedTextures(*session.package))
+    for (const auto& header : RZModelPicture::FindUnusedTextures(*session.package))
     {
         const auto texture = RZTexture::Load(*session.package, header);
         request.textures.emplace_back(header, header.GetName() + " (" + std::to_string(texture.desc.width) + " x " +

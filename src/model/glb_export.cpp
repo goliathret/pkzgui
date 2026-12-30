@@ -1,4 +1,4 @@
-#include "model/gltf_export.h"
+#include "model/glb_export.h"
 #include "platform/platform.h"
 #include "BaseUtils/BUPng.h"
 #include <algorithm>
@@ -28,7 +28,7 @@ namespace
         return bytes;
     }
 
-    std::string JStr(const std::string& s)
+    std::string JsonString(const std::string& s)
     {
         static constexpr uint16_t windows1252[] = {
             0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
@@ -63,7 +63,7 @@ namespace
         return o + '"';
     }
 
-    std::string JFloat(float v)
+    std::string JsonFloat(float v)
     {
         if (!std::isfinite(v))
             v = 0.f;
@@ -72,7 +72,7 @@ namespace
         return buf;
     }
 
-    std::string JMatrix(const BUMatrix& m)
+    std::string JsonMatrix(const BUMatrix& m)
     {
         std::ostringstream o;
         o.imbue(std::locale::classic());
@@ -82,7 +82,7 @@ namespace
             {
                 if (r || c)
                     o << ',';
-                o << JFloat(m.m[r][c]);
+                o << JsonFloat(m.m[r][c]);
             }
         o << ']';
         return o.str();
@@ -181,7 +181,7 @@ namespace
     {
         std::vector<uint8_t> bytes;
 
-        size_t align(size_t a = 4)
+        size_t Align(size_t a = 4)
         {
             while (bytes.size() % a)
                 bytes.push_back(0);
@@ -189,24 +189,24 @@ namespace
         }
 
         template <typename T>
-        size_t append(const T* data, size_t count)
+        size_t Append(const T* data, size_t count)
         {
-            const size_t off = align(4);
+            const size_t off = Align(4);
             const size_t n = count * sizeof(T);
             const auto* p = reinterpret_cast<const uint8_t*>(data);
             bytes.insert(bytes.end(), p, p + n);
             return off;
         }
 
-        size_t appendBytes(const std::vector<uint8_t>& v)
+        size_t AppendBytes(const std::vector<uint8_t>& v)
         {
-            const size_t off = align(4);
+            const size_t off = Align(4);
             bytes.insert(bytes.end(), v.begin(), v.end());
             return off;
         }
     };
 
-    struct Acc
+    struct Accessor
     {
         int index = -1;
         size_t offset = 0;
@@ -223,7 +223,7 @@ namespace
     struct Builder
     {
         Bin bin;
-        std::vector<Acc> accessors;
+        std::vector<Accessor> accessors;
         std::vector<std::string> imagesJson;
         std::vector<int> textureIndexForMaterial;
         std::vector<std::string> materialJson;
@@ -235,10 +235,10 @@ namespace
         int inverseBindAccessor = -1;
         std::vector<std::string> animJson;
 
-        Acc& addAccessor(size_t offset, size_t count, size_t strideBytes, int componentType,
+        Accessor& AddAccessor(size_t offset, size_t count, size_t strideBytes, int componentType,
             const std::string& type, int target = 0)
         {
-            Acc a;
+            Accessor a;
             a.index = int(accessors.size());
             a.offset = offset;
             a.count = count;
@@ -337,7 +337,7 @@ namespace
 
 static void WriteGeometryGlb(const std::string& path,
     const RZGeometry& geometry,
-    const std::vector<GlbTextureImage>& textures,
+    const std::vector<GlbTexture>& textures,
     const RZHierarchy* skeleton,
     const RZGeometrySkin* skin,
     const RZHAnim* clip,
@@ -364,7 +364,7 @@ static void WriteGeometryGlb(const std::string& path,
     {
         if (img.pngBytes.empty())
             continue;
-        const size_t off = b.bin.appendBytes(img.pngBytes);
+        const size_t off = b.bin.AppendBytes(img.pngBytes);
         imageViews.push_back({off, img.pngBytes.size(), img.name, img.materialIndex});
         (img.emissive ? matToEmission : matToTex)[img.materialIndex] = int(imageViews.size() - 1);
     }
@@ -381,9 +381,9 @@ static void WriteGeometryGlb(const std::string& path,
         const bool blend = additive || (!nodes.empty() && stage && material->header.alphaRef > 0 &&
             stage->color[3] < 1.0f);
         const auto matName = material ? material->name : "mat_" + std::to_string(mi);
-        const auto color = [](float value) { return JFloat(std::clamp(value, 0.f, 1.f)); };
+        const auto color = [](float value) { return JsonFloat(std::clamp(value, 0.f, 1.f)); };
         std::ostringstream mj;
-        mj << "{\"name\":" << JStr(matName) << ",\"doubleSided\":true"
+        mj << "{\"name\":" << JsonString(matName) << ",\"doubleSided\":true"
             << ",\"pbrMetallicRoughness\":{\"metallicFactor\":0,\"roughnessFactor\":0.8";
         if (material)
         {
@@ -406,7 +406,7 @@ static void WriteGeometryGlb(const std::string& path,
             if ((!nodes.empty() && material->header.alphaRef) ||
                 name.find("_da") != std::string::npos || name.find("alphatest") != std::string::npos)
                 mj << ",\"alphaMode\":\"MASK\",\"alphaCutoff\":"
-                   << JFloat(material->header.alphaRef ? material->header.alphaRef / 255.f : 0.5f);
+                   << JsonFloat(material->header.alphaRef ? material->header.alphaRef / 255.f : 0.5f);
         }
         if (emission != matToEmission.end())
         {
@@ -415,7 +415,7 @@ static void WriteGeometryGlb(const std::string& path,
             if (strength > 1.f)
             {
                 mj << ",\"extensions\":{\"KHR_materials_emissive_strength\":{\"emissiveStrength\":"
-                   << JFloat(strength) << "}}";
+                   << JsonFloat(strength) << "}}";
                 hasEmissiveStrength = true;
             }
         }
@@ -442,10 +442,10 @@ static void WriteGeometryGlb(const std::string& path,
                 pmax[k] = std::max(pmax[k], x);
             }
         }
-        const size_t posOff = b.bin.append(mesh.positions.data(), vc * 3);
-        const int posAccIdx = b.addAccessor(posOff, vc, 12, 5126, "VEC3", 34962).index;
+        const size_t posOff = b.bin.Append(mesh.positions.data(), vc * 3);
+        const int posAccIdx = b.AddAccessor(posOff, vc, 12, 5126, "VEC3", 34962).index;
         {
-            Acc& pa = b.accessors[posAccIdx];
+            Accessor& pa = b.accessors[posAccIdx];
             pa.hasMinMax = true;
             std::copy_n(pmin, 3, pa.min3);
             std::copy_n(pmax, 3, pa.max3);
@@ -467,8 +467,8 @@ static void WriteGeometryGlb(const std::string& path,
                     normals[v + 1] = 1.f;
                 }
             }
-            const size_t off = b.bin.append(normals.data(), normals.size());
-            normAccIndex = b.addAccessor(off, vc, 12, 5126, "VEC3", 34962).index;
+            const size_t off = b.bin.Append(normals.data(), normals.size());
+            normAccIndex = b.AddAccessor(off, vc, 12, 5126, "VEC3", 34962).index;
         }
 
         int uvAccIndex = -1;
@@ -481,8 +481,8 @@ static void WriteGeometryGlb(const std::string& path,
                 uvs[v * 2 + 0] = mesh.texcoords[v * 2 + 0] / div;
                 uvs[v * 2 + 1] = mesh.texcoords[v * 2 + 1] / div;
             }
-            const size_t off = b.bin.append(uvs.data(), uvs.size());
-            uvAccIndex = b.addAccessor(off, vc, 8, 5126, "VEC2", 34962).index;
+            const size_t off = b.bin.Append(uvs.data(), uvs.size());
+            uvAccIndex = b.AddAccessor(off, vc, 8, 5126, "VEC2", 34962).index;
         }
 
         int jointsAcc = -1, weightsAcc = -1;
@@ -491,14 +491,14 @@ static void WriteGeometryGlb(const std::string& path,
             std::vector<uint16_t> joints;
             std::vector<float> weights;
             TryReadInfluences(skin, mi, vc, skeleton->bones.size(), joints, weights);
-            const size_t jOff = b.bin.append(joints.data(), joints.size());
-            jointsAcc = b.addAccessor(jOff, vc, 8, 5123, "VEC4", 34962).index;
-            const size_t wOff = b.bin.append(weights.data(), weights.size());
-            weightsAcc = b.addAccessor(wOff, vc, 16, 5126, "VEC4", 34962).index;
+            const size_t jOff = b.bin.Append(joints.data(), joints.size());
+            jointsAcc = b.AddAccessor(jOff, vc, 8, 5123, "VEC4", 34962).index;
+            const size_t wOff = b.bin.Append(weights.data(), weights.size());
+            weightsAcc = b.AddAccessor(wOff, vc, 16, 5126, "VEC4", 34962).index;
         }
 
-        const size_t iOff = b.bin.append(mesh.indices.data(), mesh.indices.size());
-        const int idxAcc = b.addAccessor(iOff, mesh.indices.size(), 4, 5125, "SCALAR", 34963).index;
+        const size_t iOff = b.bin.Append(mesh.indices.data(), mesh.indices.size());
+        const int idxAcc = b.AddAccessor(iOff, mesh.indices.size(), 4, 5125, "SCALAR", 34963).index;
 
         const int matIdx = mesh.material < b.materialJson.size() ? int(mesh.material) : 0;
         std::ostringstream pj;
@@ -530,10 +530,10 @@ static void WriteGeometryGlb(const std::string& path,
         {
             b.jointNodeIndices[i] = int(b.nodeJson.size());
             std::ostringstream nj;
-            nj << "{\"name\":" << JStr(skeleton->bones[i].name.empty()
+            nj << "{\"name\":" << JsonString(skeleton->bones[i].name.empty()
                 ? ("bone_" + std::to_string(i))
                 : skeleton->bones[i].name)
-                << ",\"matrix\":" << JMatrix(skeleton->bones[i].bind.Matrix());
+                << ",\"matrix\":" << JsonMatrix(skeleton->bones[i].bind.Matrix());
             nj << '}';
             b.nodeJson.push_back(nj.str());
         }
@@ -572,13 +572,13 @@ static void WriteGeometryGlb(const std::string& path,
                 for (int c = 0; c < 4; ++c)
                     ibm[i * 16 + r * 4 + c] = inv.m[r][c];
         }
-        const size_t ibmOff = b.bin.append(ibm.data(), ibm.size());
-        b.inverseBindAccessor = b.addAccessor(ibmOff, nb, 64, 5126, "MAT4").index;
+        const size_t ibmOff = b.bin.Append(ibm.data(), ibm.size());
+        b.inverseBindAccessor = b.AddAccessor(ibmOff, nb, 64, 5126, "MAT4").index;
 
         b.meshNodeIndex = int(b.nodeJson.size());
         {
             std::ostringstream nj;
-            nj << "{\"name\":" << JStr(geometry.name.empty() ? "mesh" : geometry.name)
+            nj << "{\"name\":" << JsonString(geometry.name.empty() ? "mesh" : geometry.name)
                 << ",\"mesh\":0,\"skin\":0}";
             b.nodeJson.push_back(nj.str());
         }
@@ -592,9 +592,9 @@ static void WriteGeometryGlb(const std::string& path,
             if (node.mesh >= meshes.size())
                 throw std::runtime_error("Scene node refers to a missing mesh.");
             std::ostringstream json;
-            json << "{\"name\":" << JStr(node.name) << ",\"mesh\":" << node.mesh;
+            json << "{\"name\":" << JsonString(node.name) << ",\"mesh\":" << node.mesh;
             if (node.transform)
-                json << ",\"matrix\":" << JMatrix(*node.transform);
+                json << ",\"matrix\":" << JsonMatrix(*node.transform);
             json << '}';
             sceneRoots.push_back(int(b.nodeJson.size()));
             b.nodeJson.push_back(json.str());
@@ -604,7 +604,7 @@ static void WriteGeometryGlb(const std::string& path,
     {
         b.meshNodeIndex = int(b.nodeJson.size());
         std::ostringstream nj;
-        nj << "{\"name\":" << JStr(geometry.name.empty() ? "mesh" : geometry.name) << ",\"mesh\":0}";
+        nj << "{\"name\":" << JsonString(geometry.name.empty() ? "mesh" : geometry.name) << ",\"mesh\":0}";
         b.nodeJson.push_back(nj.str());
         sceneRoots.push_back(b.meshNodeIndex);
     }
@@ -644,8 +644,8 @@ static void WriteGeometryGlb(const std::string& path,
             }
         }
 
-        const size_t timeOff = b.bin.append(times.data(), times.size());
-        const int timeAcc = b.addAccessor(timeOff, times.size(), 4, 5126, "SCALAR").index;
+        const size_t timeOff = b.bin.Append(times.data(), times.size());
+        const int timeAcc = b.AddAccessor(timeOff, times.size(), 4, 5126, "SCALAR").index;
         b.accessors[timeAcc].hasMinMax = true;
         b.accessors[timeAcc].min3[0] = times.front();
         b.accessors[timeAcc].max3[0] = times.back();
@@ -673,12 +673,12 @@ static void WriteGeometryGlb(const std::string& path,
                 bs[size_t(f) * 3 + 1] = scales[base * 3 + 1];
                 bs[size_t(f) * 3 + 2] = scales[base * 3 + 2];
             }
-            const size_t tOff = b.bin.append(bt.data(), bt.size());
-            const int tAcc = b.addAccessor(tOff, size_t(frameCount), 12, 5126, "VEC3").index;
-            const size_t rOff = b.bin.append(br.data(), br.size());
-            const int rAcc = b.addAccessor(rOff, size_t(frameCount), 16, 5126, "VEC4").index;
-            const size_t sOff = b.bin.append(bs.data(), bs.size());
-            const int sAcc = b.addAccessor(sOff, size_t(frameCount), 12, 5126, "VEC3").index;
+            const size_t tOff = b.bin.Append(bt.data(), bt.size());
+            const int tAcc = b.AddAccessor(tOff, size_t(frameCount), 12, 5126, "VEC3").index;
+            const size_t rOff = b.bin.Append(br.data(), br.size());
+            const int rAcc = b.AddAccessor(rOff, size_t(frameCount), 16, 5126, "VEC4").index;
+            const size_t sOff = b.bin.Append(bs.data(), bs.size());
+            const int sAcc = b.AddAccessor(sOff, size_t(frameCount), 12, 5126, "VEC3").index;
 
             auto addChan = [&](const char* path, int input, int output) {
                 if (samplerIdx)
@@ -700,7 +700,7 @@ static void WriteGeometryGlb(const std::string& path,
         samplers << ']';
 
         std::ostringstream aj;
-        aj << "{\"name\":" << JStr(clip->name) << ",\"samplers\":" << samplers.str()
+        aj << "{\"name\":" << JsonString(clip->name) << ",\"samplers\":" << samplers.str()
             << ",\"channels\":" << channels.str() << '}';
         b.animJson.push_back(aj.str());
     }
@@ -721,7 +721,7 @@ static void WriteGeometryGlb(const std::string& path,
         emitView(iv.offset, iv.length, 0);
     const int imageViewBase = 0;
     const int accessorViewBase = int(imageViews.size());
-    for (const Acc& a : b.accessors)
+    for (const Accessor& a : b.accessors)
         emitView(a.offset, a.byteLength, a.target);
     views << ']';
 
@@ -729,7 +729,7 @@ static void WriteGeometryGlb(const std::string& path,
     accJson << '[';
     for (size_t i = 0; i < b.accessors.size(); ++i)
     {
-        const Acc& a = b.accessors[i];
+        const Accessor& a = b.accessors[i];
         if (i)
             accJson << ',';
         accJson << "{\"bufferView\":" << (accessorViewBase + int(i))
@@ -741,11 +741,11 @@ static void WriteGeometryGlb(const std::string& path,
         if (a.hasMinMax)
         {
             if (a.type == "SCALAR")
-                accJson << ",\"min\":[" << JFloat(a.min3[0]) << "],\"max\":[" << JFloat(a.max3[0]) << ']';
+                accJson << ",\"min\":[" << JsonFloat(a.min3[0]) << "],\"max\":[" << JsonFloat(a.max3[0]) << ']';
             else if (a.type == "VEC3")
-                accJson << ",\"min\":[" << JFloat(a.min3[0]) << ',' << JFloat(a.min3[1]) << ','
-                << JFloat(a.min3[2]) << "],\"max\":[" << JFloat(a.max3[0]) << ','
-                << JFloat(a.max3[1]) << ',' << JFloat(a.max3[2]) << ']';
+                accJson << ",\"min\":[" << JsonFloat(a.min3[0]) << ',' << JsonFloat(a.min3[1]) << ','
+                << JsonFloat(a.min3[2]) << "],\"max\":[" << JsonFloat(a.max3[0]) << ','
+                << JsonFloat(a.max3[1]) << ',' << JsonFloat(a.max3[2]) << ']';
         }
         accJson << '}';
     }
@@ -757,7 +757,7 @@ static void WriteGeometryGlb(const std::string& path,
     {
         if (i)
             images << ',';
-        images << "{\"name\":" << JStr(imageViews[i].name)
+        images << "{\"name\":" << JsonString(imageViews[i].name)
             << ",\"mimeType\":\"image/png\",\"bufferView\":" << (imageViewBase + int(i)) << '}';
     }
     images << ']';
@@ -792,7 +792,7 @@ static void WriteGeometryGlb(const std::string& path,
             throw std::runtime_error("Invalid scene mesh range.");
         if (i)
             meshJson << ',';
-        meshJson << "{\"name\":" << JStr(mesh.name) << ",\"primitives\":[";
+        meshJson << "{\"name\":" << JsonString(mesh.name) << ",\"primitives\":[";
         bool first = true;
         for (size_t j = 0; j < mesh.primitiveCount; ++j)
         {
@@ -878,7 +878,7 @@ static void WriteGeometryGlb(const std::string& path,
 }
 
 void ExportGeometryGlb(const std::string& path, const RZGeometry& geometry,
-    const std::vector<GlbTextureImage>& textures, const RZHierarchy* skeleton,
+    const std::vector<GlbTexture>& textures, const RZHierarchy* skeleton,
     const RZGeometrySkin* skin, const RZHAnim* clip, float sampleHz)
 {
     WriteGeometryGlb(path, geometry, textures, skeleton, skin, clip, sampleHz,
@@ -886,7 +886,7 @@ void ExportGeometryGlb(const std::string& path, const RZGeometry& geometry,
 }
 
 void ExportStaticSceneGlb(const std::string& path, const RZGeometry& geometry,
-    const std::vector<GlbTextureImage>& textures, const std::vector<GlbMeshRange>& meshes,
+    const std::vector<GlbTexture>& textures, const std::vector<GlbMeshRange>& meshes,
     const std::vector<GlbSceneNode>& nodes)
 {
     if (meshes.empty() || nodes.empty())
@@ -894,7 +894,7 @@ void ExportStaticSceneGlb(const std::string& path, const RZGeometry& geometry,
     WriteGeometryGlb(path, geometry, textures, nullptr, nullptr, nullptr, 0.f, meshes, nodes);
 }
 
-std::optional<GlbTextureImage> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,
+std::optional<GlbTexture> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,
     const std::string& name, size_t materialIndex)
 {
     try
@@ -903,7 +903,7 @@ std::optional<GlbTextureImage> LoadGlbTexture(const PKPackage& package, const CM
         if (!decoded.desc.Is2D())
             return std::nullopt;
         const auto rgba = decoded.DecodeLevel0();
-        return GlbTextureImage{name, BUPng::EncodeRGBA8(rgba.data(), decoded.PreviewWidth(), decoded.desc.height),
+        return GlbTexture{name, BUPng::EncodeRGBA8(rgba.data(), decoded.PreviewWidth(), decoded.desc.height),
             materialIndex};
     }
     catch (const std::exception&)

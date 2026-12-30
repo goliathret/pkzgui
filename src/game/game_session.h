@@ -11,7 +11,7 @@ public:
     void Execute(Command command) { workspace.Execute(command); }
     void UpdateMenus(AppMenu& menu) const { workspace.UpdateMenus(menu); }
     bool WantsClose() const { return wantsClose; }
-    void OpenPackagePath(const std::string& path) { workspace.Open(path); }
+    void Open(const std::string& path) { workspace.Open(path); }
 
 private:
     void RefreshDataFiles();

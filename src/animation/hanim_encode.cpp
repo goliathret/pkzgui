@@ -162,7 +162,7 @@ CMChunk* FindMutable(CMChunk& chunk, uint32_t id)
 }
 
 std::vector<uint8_t> EncodeKeyframes(const RZHAnim& base, const RZHierarchy& skeleton,
-                                     const GlbImportedAnimation& glb, float sampleHz, bool little)
+                                     const GlbAnimation& glb, float sampleHz, bool little)
 {
     const float duration = std::max(glb.duration, 1.f / sampleHz);
     const float interval = 1.f / sampleHz;
@@ -228,7 +228,7 @@ std::vector<uint8_t> EncodeKeyframes(const RZHAnim& base, const RZHierarchy& ske
 } // namespace
 
 void ReplaceHAnimFromGlb(PackageSession& session, const CMChunk& resourceChunk, const RZHierarchy& skeleton,
-                         const GlbImportedAnimation& glb, float sampleHz)
+                         const GlbAnimation& glb, float sampleHz)
 {
     if (!session.package)
         throw std::runtime_error("No package is open.");

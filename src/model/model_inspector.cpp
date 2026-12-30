@@ -116,7 +116,7 @@ void ModelPreview::DrawFields() const
     }
 }
 
-bool ModelPreview::MaterialListed(size_t material) const
+bool ModelPreview::IsMaterialListed(size_t material) const
 {
     return !environment || MaterialMeshCount(material);
 }
@@ -176,7 +176,7 @@ void ModelPreview::DrawLayers(PackageSession& session, GLFWwindow* window)
         try
         {
             for (size_t i = 0; i < materials.size(); ++i)
-                if (MaterialListed(i))
+                if (IsMaterialListed(i))
                     DrawMaterialStack(session, i);
         }
         catch (const std::exception& ex)
@@ -216,7 +216,7 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
 
     ImGui::TableSetColumnIndex(2);
     const std::string info = !meshes ? "swap-in"
-        : MaterialHidden(index)       ? "hidden"
+        : IsMaterialHidden(index)       ? "hidden"
         : meshes == 1                 ? "1 mesh"
                                       : std::to_string(meshes) + " meshes";
     Info(info.c_str());
@@ -246,7 +246,7 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
                      std::to_string(int(entry.opacity * 100 + 0.5f)) + "%").c_str());
             ImGui::TableSetColumnIndex(0);
             if (ImGui::Checkbox("##Visible", &entry.visible))
-                LayersChanged(index);
+                InvalidateLayers(index);
             Tooltip(entry.visible ? "Hide this layer in the preview" : "Show this layer in the preview");
             ImGui::PopID();
         }
@@ -297,7 +297,7 @@ void ModelPreview::DrawMaterialStack(PackageSession& session, size_t index)
 
 void ModelPreview::DrawVisibilityToggle(PackageSession& session, size_t index)
 {
-    const bool hidden = MaterialHidden(index);
+    const bool hidden = IsMaterialHidden(index);
     const bool locked = !shownGeometry || (hidden && !CanShowMaterial(index));
     bool shown = !hidden;
     ImGui::BeginDisabled(locked);
@@ -399,7 +399,7 @@ void ModelPreview::DrawProperties(PackageSession& session, GLFWwindow* window)
                 DrawMaterialProperties(session, window, index);
         }
         if (InspectorSection("Model export"))
-            DrawGeometryIO(session, window);
+            DrawModelExport(session, window);
     }
     catch (const std::exception& ex)
     {
@@ -619,12 +619,12 @@ void ModelPreview::DrawLayerProperties(PackageSession& session, GLFWwindow* wind
     }
     ImGui::PopItemWidth();
     if (changed)
-        LayersChanged(index);
+        InvalidateLayers(index);
     ImGui::Spacing();
     DrawFlattenActions(session, window, index);
 }
 
-void ModelPreview::DrawGeometryIO(PackageSession& session, GLFWwindow* window)
+void ModelPreview::DrawModelExport(PackageSession& session, GLFWwindow* window)
 {
     const bool canExport = !geometry.meshes.empty();
     const float half = HalfWidth();

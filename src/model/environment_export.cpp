@@ -1,5 +1,5 @@
 #include "model/environment_export.h"
-#include "model/gltf_export.h"
+#include "model/glb_export.h"
 #include "package/package_layout.h"
 #include <cmath>
 #include <cctype>
@@ -79,7 +79,7 @@ size_t ExportEnvironmentGlb(const std::string& path, const PKPackage& package,
     std::vector<bool> used(geometry.materials.size(), false);
     for (const auto& mesh : geometry.meshes)
         used.at(mesh.material) = true;
-    std::vector<GlbTextureImage> textures;
+    std::vector<GlbTexture> textures;
     for (size_t i = 0; i < used.size(); ++i)
     {
         if (!used[i])

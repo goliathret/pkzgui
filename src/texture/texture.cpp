@@ -31,7 +31,7 @@ namespace
         return rgba;
     }
 
-    bool PrepareDimensions(RZTexture& texture, uint32_t width, uint32_t height)
+    bool ResizeTexture(RZTexture& texture, uint32_t width, uint32_t height)
     {
         auto& desc = texture.desc;
         if (width == texture.PreviewWidth() && height == desc.height)
@@ -200,7 +200,7 @@ void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header
     if (!session.package || header.GetResourceType() != kCMResourceType_Texture)
         throw std::runtime_error("Select a texture first.");
     RZTexture texture = RZTexture::Load(*session.package, header);
-    const bool resized = PrepareDimensions(texture, width, height);
+    const bool resized = ResizeTexture(texture, width, height);
     texture.ReplaceDds(bytes);
     StoreReplacement(session, header, texture, resized);
 }
@@ -215,7 +215,7 @@ void ReplaceTexture(PackageSession& session, const CMChunkResourceHeader& header
     RZTexture texture = RZTexture::Load(*session.package, header);
     if (!image.width || !image.height || uint64_t(image.width) * image.height > image.rgba.size() / 4)
         throw std::runtime_error("Incomplete replacement image.");
-    const bool resized = PrepareDimensions(texture, width, height);
+    const bool resized = ResizeTexture(texture, width, height);
     if (image.width == width && image.height == height)
         texture.Reencode(image.rgba.data(), width, height);
     else

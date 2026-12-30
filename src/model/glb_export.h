@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-struct GlbTextureImage
+struct GlbTexture
 {
     std::string name;
     std::vector<uint8_t> pngBytes;
@@ -17,12 +17,12 @@ struct GlbTextureImage
     bool emissive = false;
 };
 
-std::optional<GlbTextureImage> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,
+std::optional<GlbTexture> LoadGlbTexture(const PKPackage& package, const CMChunkResourceHeader& texture,
     const std::string& name, size_t materialIndex);
 
 void ExportGeometryGlb(const std::string& path,
     const RZGeometry& geometry,
-    const std::vector<GlbTextureImage>& textures,
+    const std::vector<GlbTexture>& textures,
     const RZHierarchy* skeleton = nullptr,
     const RZGeometrySkin* skin = nullptr,
     const RZHAnim* clip = nullptr,
@@ -44,5 +44,5 @@ struct GlbSceneNode
 };
 
 void ExportStaticSceneGlb(const std::string& path, const RZGeometry& geometry,
-    const std::vector<GlbTextureImage>& textures, const std::vector<GlbMeshRange>& meshes,
+    const std::vector<GlbTexture>& textures, const std::vector<GlbMeshRange>& meshes,
     const std::vector<GlbSceneNode>& nodes);

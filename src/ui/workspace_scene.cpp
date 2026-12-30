@@ -16,13 +16,13 @@ void Workspace::OpenDependencyDialog(bool cutscene)
     referenceDependencyDialog = !cutscene;
 }
 
-void Workspace::CloseSceneDependencies()
+void Workspace::CloseDependencyDialog()
 {
     sceneDependencyDialog = referenceDependencyDialog = false;
     ImGui::CloseCurrentPopup();
 }
 
-void Workspace::DrawSceneDependencies()
+void Workspace::DrawDependencyDialog()
 {
     if (!sceneDependencyDialog && !referenceDependencyDialog)
         return;
@@ -37,7 +37,7 @@ void Workspace::DrawSceneDependencies()
     if (needs.empty() && !loading && session.error.empty() && (referenceDependencyDialog || scenePreview.Error().empty()))
     {
         play = sceneDependencyDialog;
-        CloseSceneDependencies();
+        CloseDependencyDialog();
     }
     else
     {
@@ -60,13 +60,13 @@ void Workspace::DrawSceneDependencies()
         if (sceneDependencyDialog && ImGui::Button("Play with loaded assets"))
         {
             play = true;
-            CloseSceneDependencies();
+            CloseDependencyDialog();
         }
         ImGui::EndDisabled();
         if (sceneDependencyDialog)
             ImGui::SameLine();
         if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
-            CloseSceneDependencies();
+            CloseDependencyDialog();
     }
     ImGui::EndPopup();
     if (play)

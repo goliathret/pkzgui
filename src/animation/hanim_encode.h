@@ -6,4 +6,4 @@
 #include <string>
 
 void ReplaceHAnimFromGlb(PackageSession& session, const CMChunk& resourceChunk, const RZHierarchy& skeleton,
-                         const GlbImportedAnimation& glb, float sampleHz = 30.f);
+                         const GlbAnimation& glb, float sampleHz = 30.f);

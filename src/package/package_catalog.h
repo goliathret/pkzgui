@@ -23,4 +23,4 @@ private:
     void Visit(uint32_t id, std::map<uint32_t, bool>& visited, std::vector<uint32_t>& order) const;
 };
 
-std::filesystem::path CatalogPackagePath(const std::filesystem::path& directory, const std::string& name);
+std::filesystem::path FindCatalogPackage(const std::filesystem::path& directory, const std::string& name);

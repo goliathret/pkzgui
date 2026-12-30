@@ -1,5 +1,5 @@
 ﻿#include "model/model_preview.h"
-#include "model/gltf_export.h"
+#include "model/glb_export.h"
 #include "platform/platform.h"
 #include "render/gl.h"
 #include "texture/texture.h"
@@ -29,7 +29,7 @@ namespace
         {0.55f, 0.60f, 0.85f}, {0.80f, 0.70f, 0.40f}, {0.70f, 0.50f, 0.70f},
     };
 
-    bool DrawsNothingAtRest(const CMChunkMaterialInfo& material)
+    bool IsInvisibleAtRest(const CMChunkMaterialInfo& material)
     {
         return material.source && !material.source->isLittleEndian && !material.stages.empty() &&
             material.stages[0].color[3] <= 0.0f && material.header.alphaRef > 0;
@@ -391,7 +391,7 @@ namespace
         return chunk.Read<uint32_t>(at);
     }
 
-    void WriteU32Chunk(CMChunk& chunk, size_t offset, uint32_t value)
+    void WriteChunkU32(CMChunk& chunk, size_t offset, uint32_t value)
     {
         if (chunk.data.size() < offset + 4)
             throw std::runtime_error("Mesh descriptor is truncated");
@@ -570,7 +570,7 @@ std::vector<ResourceReference> ModelPreview::TextureReferences() const
 
 void ModelPreview::ResolveTextures(const PKPackage& package, const CMChunkResourceHeader& resource)
 {
-    textureTargets = ResolveResources(package, loadedDependencies, TextureReferences(), &resource);
+    textureLocations = ResolveResources(package, loadedDependencies, TextureReferences(), &resource);
     for (size_t i = 0; i < materials.size(); ++i)
     {
         auto& material = materials[i];
@@ -595,8 +595,8 @@ const CMChunk* ModelPreview::TextureTarget(uint32_t samplerCRC) const
 
 const ResourceLocation* ModelPreview::TextureLocation(uint32_t samplerCRC) const
 {
-    const auto found = textureTargets.find(ResourceReference{kCMResourceType_Texture, samplerCRC}.Key());
-    return found != textureTargets.end() && found->second ? &found->second : nullptr;
+    const auto found = textureLocations.find(ResourceReference{kCMResourceType_Texture, samplerCRC}.Key());
+    return found != textureLocations.end() && found->second ? &found->second : nullptr;
 }
 
 ResourceLocation ModelPreview::TakeTextureLink(const PackageSession& session)
@@ -717,7 +717,7 @@ void ModelPreview::Clear()
     vertexColorsDirty = true;
     shown = {};
     browsingTexture = false;
-    textureTargets.clear();
+    textureLocations.clear();
     textureLink = {};
     shownGeometry.reset();
     environment.reset();
@@ -934,7 +934,7 @@ void ModelPreview::SwapMaterials(PackageSession& session, size_t first, size_t s
         if (change.byte)
             change.chunk->data[change.offset] = uint8_t(change.value);
         else
-            WriteU32Chunk(*change.chunk, change.offset, change.value);
+            WriteChunkU32(*change.chunk, change.offset, change.value);
     }
     for (auto& edit : hiddenEdits)
         if (edit.package == shown.package && edit.resource.IsSameResource(*shownGeometry))
@@ -1053,7 +1053,7 @@ size_t ModelPreview::MaterialMeshCount(size_t material) const
         [&](const RZGeometry::Mesh& mesh) { return mesh.material == material; }));
 }
 
-bool ModelPreview::MaterialHidden(size_t material) const
+bool ModelPreview::IsMaterialHidden(size_t material) const
 {
     return MaterialMeshCount(material) && std::all_of(geometry.meshes.begin(), geometry.meshes.end(),
         [&](const RZGeometry::Mesh& mesh) { return mesh.material != material || mesh.indices.empty(); });
@@ -1075,7 +1075,7 @@ void ModelPreview::SetMaterialHidden(PackageSession& session, size_t index, bool
         throw std::runtime_error("Select a model in this package first.");
     if (index >= geometry.materials.size())
         throw std::runtime_error("Select a material first.");
-    if (hide == MaterialHidden(index))
+    if (hide == IsMaterialHidden(index))
         return;
 
     const std::string& materialName = geometry.materials[index].name;
@@ -1185,7 +1185,7 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
     if (src.meshes.empty())
         throw std::runtime_error("No meshes to export.");
 
-    std::vector<GlbTextureImage> images;
+    std::vector<GlbTexture> images;
     if (shown.package)
     {
         for (size_t mi = 0; mi < materials.size() && mi < src.materials.size(); ++mi)
@@ -1209,7 +1209,7 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
                 {
                     const auto bytes = ReadFile(std::filesystem::u8path(state.retexturePath));
                     const auto image = DecodeTextureImage(bytes);
-                    GlbTextureImage img;
+                    GlbTexture img;
                     img.name = src.materials[mi].name;
                     img.materialIndex = mi;
                     img.pngBytes = BUPng::EncodeRGBA8(image.rgba.data(), image.width, image.height);
@@ -1351,7 +1351,7 @@ std::vector<ModelRenderer::MeshStyle> ModelPreview::MeshStyles()
         ModelRenderer::MeshStyle& style = styles[i];
         style.texture = textured && mesh.hasUV ? MaterialTexture(mesh.material) : 0;
         style.visible = !textured || showInvisibleMaterials || !hasMaterial ||
-            !DrawsNothingAtRest(geometry.materials[mesh.material]);
+            !IsInvisibleAtRest(geometry.materials[mesh.material]);
         style.uvDivisor = mesh.integerUV ? uvDivisor : 1.0f;
         style.alphaCutout = hasMaterial && materials[mesh.material].alphaCutout;
         const float* color = textured && hasMaterial ? geometry.materials[mesh.material].color

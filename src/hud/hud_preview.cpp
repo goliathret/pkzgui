@@ -34,7 +34,7 @@ namespace
         window.pivotY = header->Read<float>(at);
 
         at = 0;
-        window.textureId = quad->Read<uint32_t>(at);
+        window.textureCRC = quad->Read<uint32_t>(at);
         for (auto& uv : window.uv)
             uv = quad->Read<float>(at);
         for (auto& uv : window.maskUv)
@@ -81,9 +81,9 @@ void HudPreview::UploadTexture(Window2D& window, const RZTexture& texture)
         glDeleteTextures(1, &window.glTexture);
     window.glTexture = 0;
     const auto rgba = texture.DecodeLevel0();
-    window.texWidth = texture.desc.width;
-    window.texHeight = texture.desc.height;
-    window.glTexture = CreateRgbaTexture(rgba.data(), GLsizei(window.texWidth), GLsizei(window.texHeight),
+    window.textureWidth = texture.desc.width;
+    window.textureHeight = texture.desc.height;
+    window.glTexture = CreateRgbaTexture(rgba.data(), GLsizei(window.textureWidth), GLsizei(window.textureHeight),
         GL_CLAMP_TO_EDGE);
 }
 
@@ -98,11 +98,11 @@ void HudPreview::Load(const PKPackage& package, const CMChunkResourceHeader& res
 
     std::vector<ResourceReference> textures;
     for (const auto& window : windows)
-        textures.push_back({kCMResourceType_Texture, window.textureId});
+        textures.push_back({kCMResourceType_Texture, window.textureCRC});
     const auto locations = ResolveResources(package, dependencies, textures, &resource);
     for (auto& window : windows)
     {
-        const auto match = locations.find(ResourceReference{kCMResourceType_Texture, window.textureId}.Key());
+        const auto match = locations.find(ResourceReference{kCMResourceType_Texture, window.textureCRC}.Key());
         if (match == locations.end() || !match->second)
             continue;
         try
@@ -212,12 +212,12 @@ void HudPreview::Draw()
             uvMin = std::min(uvMin, uvs[i]);
             uvMax = std::max(uvMax, uvs[i]);
         }
-        if (uvMax > 1.5f && w.texWidth > 0 && w.texHeight > 0)
+        if (uvMax > 1.5f && w.textureWidth > 0 && w.textureHeight > 0)
         {
             for (int i = 0; i < 4; ++i)
             {
-                uvs[i * 2] /= float(w.texWidth);
-                uvs[i * 2 + 1] /= float(w.texHeight);
+                uvs[i * 2] /= float(w.textureWidth);
+                uvs[i * 2 + 1] /= float(w.textureHeight);
             }
         }
 
@@ -270,9 +270,9 @@ void HudPreview::DrawFields() const
         FieldRow(("w" + std::to_string(i) + ".size").c_str(),
             std::to_string(w.width) + " x " + std::to_string(w.height));
         FieldRow(("w" + std::to_string(i) + ".texture").c_str(),
-            w.textureName.empty() ? HexString(w.textureId) : w.textureName);
+            w.textureName.empty() ? HexString(w.textureCRC) : w.textureName);
         if (w.glTexture)
             FieldRow(("w" + std::to_string(i) + ".texSize").c_str(),
-                std::to_string(w.texWidth) + " x " + std::to_string(w.texHeight));
+                std::to_string(w.textureWidth) + " x " + std::to_string(w.textureHeight));
     }
 }

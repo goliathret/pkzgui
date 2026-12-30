@@ -1,6 +1,6 @@
 #include "package/bulk_export.h"
 #include "audio/audio.h"
-#include "model/gltf_export.h"
+#include "model/glb_export.h"
 #include "model/model_preview.h"
 #include "platform/platform.h"
 #include "Resource/RZGeometry.h"
@@ -42,7 +42,7 @@ namespace
             ExportGeometryObj(geometry, header.GetName(), path.u8string());
             return;
         }
-        std::vector<GlbTextureImage> images;
+        std::vector<GlbTexture> images;
         for (size_t i = 0; i < geometry.materials.size(); ++i)
         {
             const auto texture = RZTexture::FindHeader(package, geometry.materials[i].textureCRC,

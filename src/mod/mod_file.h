@@ -21,7 +21,7 @@ struct ModFileContents
 };
 
 const char* ModFileKindName(ModFileContents::Kind kind);
-ModFileContents::Kind DetectModFile(const PKModPack::File& file);
+ModFileContents::Kind DetectModFileKind(const PKModPack::File& file);
 ModFileContents LoadModFile(const PKModPack::File& file);
 std::string ListModFiles(const PKModPack& pack);
 std::string ReadModManifest(const std::filesystem::path& package);

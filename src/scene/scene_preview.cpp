@@ -173,7 +173,7 @@ const ModelRenderer::Texture& ScenePreview::Texture(uint32_t crc)
     if (!reference)
     {
         if (scene && crc)
-            NeedResource(kCMResourceType_Texture, crc, "texture");
+            AddMissingResource(kCMResourceType_Texture, crc, "texture");
         return entry->second;
     }
     const auto decoded = RZTexture::Load(*reference->package, reference->header);
@@ -186,9 +186,9 @@ const ModelRenderer::Texture& ScenePreview::Texture(uint32_t crc)
     return entry->second;
 }
 
-void ScenePreview::NeedResource(uint32_t type, uint32_t crc, const char* label)
+void ScenePreview::AddMissingResource(uint32_t type, uint32_t crc, const char* label)
 {
-    const SceneResourceNeed need{type, crc, label};
+    const MissingResource need{type, crc, label};
     if (std::find(missing.begin(), missing.end(), need) == missing.end())
         missing.push_back(need);
 }
@@ -203,7 +203,7 @@ void ScenePreview::LoadActors()
         if (!binding.animation)
         {
             actor.warning = "Missing animation";
-            NeedResource(kCMResourceType_HAnim, binding.animationCRC, "animation");
+            AddMissingResource(kCMResourceType_HAnim, binding.animationCRC, "animation");
             continue;
         }
         const uint32_t rigCRC = binding.animation->info.hierarchyCRC;
@@ -211,7 +211,7 @@ void ScenePreview::LoadActors()
         if (!rig)
         {
             actor.warning = "Missing rig " + HexString(rigCRC);
-            NeedResource(kCMResourceType_Hierarchy, rigCRC, "rig");
+            AddMissingResource(kCMResourceType_Hierarchy, rigCRC, "rig");
             continue;
         }
         try
@@ -226,7 +226,7 @@ void ScenePreview::LoadActors()
             if (!geometry)
             {
                 actor.warning = "Missing geometry " + HexString(rigCRC);
-                NeedResource(kCMResourceType_Geometry, rigCRC, "mesh");
+                AddMissingResource(kCMResourceType_Geometry, rigCRC, "mesh");
                 continue;
             }
             actor.bind = RZGeometry::Load(*geometry->package, geometry->header);

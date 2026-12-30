@@ -44,9 +44,9 @@ void GameSession::RefreshDataFiles()
         dataFiles.push_back(path.u8string());
     }
     std::sort(dataFiles.begin(), dataFiles.end());
-    mainPath = CatalogPackagePath(dataDirectory, "Main");
+    mainPath = FindCatalogPackage(dataDirectory, "Main");
     if (mainPath.empty())
-        mainPath = CatalogPackagePath(dataDirectory, "main");
+        mainPath = FindCatalogPackage(dataDirectory, "main");
 }
 
 void GameSession::Draw()

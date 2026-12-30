@@ -27,7 +27,7 @@ std::string NodeName(const RZParamGraph::Node& node)
 }
 }
 
-void Workspace::RefreshAssetLayout(bool selectionChanged, const std::vector<const PKPackage*>& dependencies)
+void Workspace::RefreshAssetReferences(bool selectionChanged, const std::vector<const PKPackage*>& dependencies)
 {
     if (selectionChanged)
     {
@@ -35,9 +35,9 @@ void Workspace::RefreshAssetLayout(bool selectionChanged, const std::vector<cons
         referenceError.clear();
         const auto* chunk = session.selected;
         const auto* owner = chunk && resource ? OwningResource(*session.package, *chunk) : nullptr;
-        const CMChunk* graph = chunk && RZParamGraph::IsLayout(*chunk) ? chunk : nullptr;
+        const CMChunk* graph = chunk && RZParamGraph::Matches(*chunk) ? chunk : nullptr;
         if (!graph && owner)
-            graph = owner->FindDescendantIf(RZParamGraph::IsLayout);
+            graph = owner->FindDescendantIf(RZParamGraph::Matches);
         if (graph != shownGraph || (graph && graphRevision != session.revision))
         {
             shownGraph = graph;
@@ -119,9 +119,9 @@ void Workspace::NavigateAssetLink()
     }
 }
 
-std::vector<SceneResourceNeed> Workspace::MissingAssetReferences() const
+std::vector<MissingResource> Workspace::MissingAssetReferences() const
 {
-    std::vector<SceneResourceNeed> needs;
+    std::vector<MissingResource> needs;
     std::unordered_set<uint64_t> seen;
     for (const auto& reference : assetReferences)
         if (const auto found = assetLocations.find(reference.Key());

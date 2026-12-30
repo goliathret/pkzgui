@@ -44,7 +44,7 @@ void Workspace::LoadCatalogEntry(uint32_t id, bool dependencies)
     for (uint32_t packageId : order)
     {
         const auto& entry = catalog->entries.at(packageId);
-        auto path = CatalogPackagePath(directory, entry.name).u8string();
+        auto path = FindCatalogPackage(directory, entry.name).u8string();
         if (path.empty())
         {
             catalogError = "Package file unavailable beside the catalog: " + entry.name;
@@ -144,7 +144,7 @@ void Workspace::DrawPackageCatalog(const CMChunk& chunk)
     {
         const uint32_t id = *catalogEntry;
         const auto& entry = catalog->entries.at(id);
-        const auto path = CatalogPackagePath(std::filesystem::u8path(session.path).parent_path(), entry.name);
+        const auto path = FindCatalogPackage(std::filesystem::u8path(session.path).parent_path(), entry.name);
         SelectableText("##Package name", entry.name);
         ImGui::TextDisabled("Package ID %u", id);
         if (path.empty())

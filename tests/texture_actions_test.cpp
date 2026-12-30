@@ -136,7 +136,7 @@ namespace
         return session.package->rootChunks[0].children[0].children[0].FindChild(Texture);
     }
 
-    void RunRoundTrip(const PKPackage& fixture, const std::filesystem::path& dir, bool compressed)
+    void RoundTripTests(const PKPackage& fixture, const std::filesystem::path& dir, bool compressed)
     {
         const auto source = dir / (compressed ? "source.pkz" : "source.pak");
         auto bytes = fixture.Serialize();
@@ -255,7 +255,7 @@ namespace
         });
         Check(rejected && before == session.package->Serialize(), "Invalid dimensions modified package");
     }
-    void CheckPostLoadRelocation(const PKPackage& fixture, const std::filesystem::path& directory, bool nested)
+    void PostLoadRelocationTests(const PKPackage& fixture, const std::filesystem::path& directory, bool nested)
     {
         PKPackage package = fixture;
         auto& root = package.rootChunks[0];
@@ -306,7 +306,7 @@ namespace
               "Relocation changed the second texture or left a stale post-load header");
     }
 
-    void SplitMipRoundTrip(const std::filesystem::path& dir)
+    void SplitMipTests(const std::filesystem::path& dir)
     {
         const auto path = dir / "split.pak";
         const auto bytes = BuildSplitMipFixture().Serialize();
@@ -337,7 +337,7 @@ namespace
         Check(SelectedTexture(reloaded).DecodeLevel0() == black.rgba, "Saved split mip pixels differ");
     }
 
-    void RecoveredContainerSave(const std::filesystem::path& directory)
+    void RecoveredContainerTests(const std::filesystem::path& directory)
     {
         auto fixture = BuildPCFixture(5);
         auto post = fixture.rootChunks[0].children.back();
@@ -371,18 +371,18 @@ int main(int argc, char** argv)
         const PKPackage fixture = BuildFixture();
         for (bool compressed : {false, true})
         {
-            RunRoundTrip(fixture, dir, compressed);
-            RunRoundTrip(BuildPCFixture(5), dir, compressed);
-            RunRoundTrip(BuildPCFixture(10), dir, compressed);
+            RoundTripTests(fixture, dir, compressed);
+            RoundTripTests(BuildPCFixture(5), dir, compressed);
+            RoundTripTests(BuildPCFixture(10), dir, compressed);
         }
         for (bool nested : {false, true})
         {
-            CheckPostLoadRelocation(fixture, dir, nested);
-            CheckPostLoadRelocation(BuildPCFixture(5), dir, nested);
-            CheckPostLoadRelocation(BuildPCFixture(10), dir, nested);
+            PostLoadRelocationTests(fixture, dir, nested);
+            PostLoadRelocationTests(BuildPCFixture(5), dir, nested);
+            PostLoadRelocationTests(BuildPCFixture(10), dir, nested);
         }
-        SplitMipRoundTrip(dir);
-        RecoveredContainerSave(dir);
+        SplitMipTests(dir);
+        RecoveredContainerTests(dir);
         std::cout << "Texture export, replacement, CRC and save tests passed\n";
         return 0;
     }

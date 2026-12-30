@@ -22,7 +22,7 @@ void StringEditor::Update(const PackageSession& session)
         table = SelectedStringTable(session);
         if (!table)
             return;
-        const auto strings = ReadStrings(*table);
+        const auto strings = ReadStringTable(*table);
         for (size_t i = 0; i < strings.entries.size(); ++i)
         {
             const auto& entry = strings.entries[i];

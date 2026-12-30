@@ -56,14 +56,14 @@ public:
     void SwapMaterials(PackageSession& session, size_t first, size_t second);
     void ApplyMaterialFlags(PackageSession& session, size_t material, uint32_t flags);
     void SetMaterialHidden(PackageSession& session, size_t material, bool hidden);
-    bool MaterialHidden(size_t material) const;
+    bool IsMaterialHidden(size_t material) const;
     bool CanShowMaterial(size_t material) const { return HiddenEdit(material) != nullptr; }
     size_t MaterialMeshCount(size_t material) const;
     void AddLayer(size_t material, TextureLayer layer);
     void AddImageLayer(size_t material, const std::string& path);
     void RemoveLayer(size_t material, size_t layer);
     void MoveLayer(size_t material, size_t layer, int direction);
-    void LayersChanged(size_t material);
+    void InvalidateLayers(size_t material);
     const std::vector<TextureLayer>& Layers(size_t material) const { return materials.at(material).layers; }
     BUPng::Image FlattenLayers(size_t material) const;
     void ExportLayers(size_t material, const std::string& path) const;
@@ -147,7 +147,7 @@ private:
     void DrawOverlayControls(bool collapsed, bool insidePopup);
     void DrawMaterialCombo(const char* id);
 
-    bool MaterialListed(size_t material) const;
+    bool IsMaterialListed(size_t material) const;
     std::string TextureLabel(size_t material) const;
     void SelectLayer(size_t material, int layer);
     void DrawMaterialStack(PackageSession& session, size_t material);
@@ -158,7 +158,7 @@ private:
     void DrawMaterialFlags(PackageSession& session, size_t material);
     void DrawLayerProperties(PackageSession& session, GLFWwindow* window, size_t material);
     void DrawFlattenActions(PackageSession& session, GLFWwindow* window, size_t material);
-    void DrawGeometryIO(PackageSession& session, GLFWwindow* window);
+    void DrawModelExport(PackageSession& session, GLFWwindow* window);
     void Log(std::string message);
     void InitializeAnimations(const PKPackage& package, const CMChunkResourceHeader& resource);
     void ApplyAnimation();
@@ -172,7 +172,7 @@ private:
     SelectionKey shown;
     PackageSession* editSession = nullptr;
     bool browsingTexture = false;
-    ResourceLocations textureTargets;
+    ResourceLocations textureLocations;
     ResourceLocation textureLink;
     std::vector<const PKPackage*> loadedDependencies;
     const ResourceLocation* TextureLocation(uint32_t samplerCRC) const;
@@ -214,7 +214,7 @@ private:
     std::optional<RZGeometry> bindGeometry;
     std::vector<AnimationChoice> animationChoices;
     std::optional<RZHAnim> animationClip;
-    std::optional<GlbImportedAnimation> replacedGlbAnimation;
+    std::optional<GlbAnimation> replacedGlbAnimation;
     float animationTime = 0;
     int selectedAnimation = -1;
     bool animationPlaying = false, animationLoop = true;

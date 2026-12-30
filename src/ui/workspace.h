@@ -49,7 +49,7 @@ private:
         float lowerInspectorHeight = 300.0f;
     };
 
-    struct PendingReplacement
+    struct TextureReplacement
     {
         std::string path;
         int width = 0;
@@ -91,16 +91,16 @@ private:
     void ExtractSelectedAudio();
     void PlaySelectedAudio();
     void PlayCutscene();
-    void DrawSceneDependencies();
-    void RefreshAssetLayout(bool selectionChanged, const std::vector<const PKPackage*>& dependencies);
+    void DrawDependencyDialog();
+    void RefreshAssetReferences(bool selectionChanged, const std::vector<const PKPackage*>& dependencies);
     void DrawAssetReferences();
     void DrawParamGraph();
     void DrawAnimCue();
     void NavigateAssetLink();
     void OpenAssetLink(const PKPackage& package, const CMChunk& chunk);
-    std::vector<SceneResourceNeed> MissingAssetReferences() const;
+    std::vector<MissingResource> MissingAssetReferences() const;
     void OpenDependencyDialog(bool cutscene);
-    void CloseSceneDependencies();
+    void CloseDependencyDialog();
 
     void PrepareFrame();
     void DrawDialogs();
@@ -188,7 +188,7 @@ private:
     BulkExportOptions extractOptions;
     std::optional<BulkExportCounts> extractCounts;
 
-    std::optional<PendingReplacement> replacement;
+    std::optional<TextureReplacement> replacement;
     std::optional<ModelPictureRequest> modelPicture;
     std::string loggedStatus;
     std::string loggedError;

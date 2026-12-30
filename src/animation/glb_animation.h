@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-struct GlbImportedAnimation
+struct GlbAnimation
 {
     std::string name;
     float duration = 0.f;
@@ -31,4 +31,4 @@ struct GlbImportedAnimation
     std::vector<int> boneToNode;
 };
 
-GlbImportedAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy& skeleton);
+GlbAnimation LoadGlbAnimation(const std::string& path, const RZHierarchy& skeleton);

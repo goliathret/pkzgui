@@ -383,7 +383,7 @@ namespace
         ModelPreview preview;
         preview.Update(session);
         Check(preview.Error().empty() && preview.TriangleCount() == 1 && preview.MaterialMeshCount(0) == 1 &&
-                  preview.MaterialMeshCount(1) == 0 && !preview.MaterialHidden(0),
+                  preview.MaterialMeshCount(1) == 0 && !preview.IsMaterialHidden(0),
               "Fixture model with an unused material did not load");
 
         preview.SwapMaterials(session, 0, 1);
@@ -397,7 +397,7 @@ namespace
         preview.SetMaterialHidden(session, 0, true);
         preview.Update(session);
         Check(preview.Error().empty() && session.dirty && preview.TriangleCount() == 0 && preview.VertexCount() == 3 &&
-                  preview.MaterialHidden(0) && preview.CanShowMaterial(0),
+                  preview.IsMaterialHidden(0) && preview.CanShowMaterial(0),
               "Hiding a material did not leave a loadable model without its triangles");
         Check(Throws([&] { preview.SetMaterialHidden(session, 1, true); }), "A material no mesh uses was hidden");
 
@@ -406,14 +406,14 @@ namespace
         reopened.selected = &reopened.package->rootChunks[0];
         ModelPreview other;
         other.Update(reopened);
-        Check(other.MaterialHidden(0) && !other.CanShowMaterial(0) &&
+        Check(other.IsMaterialHidden(0) && !other.CanShowMaterial(0) &&
                   Throws([&] { other.SetMaterialHidden(reopened, 0, false); }),
               "A material hidden in another package could be shown without its original triangles");
 
         preview.SetMaterialHidden(session, 0, false);
         preview.Update(session);
         session.package->ComputeLengths();
-        Check(preview.TriangleCount() == 1 && !preview.MaterialHidden(0) && session.package->Serialize() == original,
+        Check(preview.TriangleCount() == 1 && !preview.IsMaterialHidden(0) && session.package->Serialize() == original,
               "Showing a hidden material did not restore the package");
         std::puts("PASS: hiding a material keeps the model loadable, refuses unused materials and restores in session");
     }
@@ -955,7 +955,7 @@ namespace
         preview.Clear();
     }
 
-    void EnvironmentRenderTest(GLHarness& gl)
+    void EnvironmentRenderTests(GLHarness& gl)
     {
         auto session = EnvironmentFixture();
         ModelPreview preview;
@@ -971,7 +971,7 @@ namespace
         preview.Clear();
     }
 
-    void VolumePreviewTest()
+    void VolumePreviewTests()
     {
         RZTexture texture;
         texture.name = "LUT";
@@ -1136,8 +1136,8 @@ namespace
                 UntexturedRenderTests(gl);
                 TexturedRenderTests(gl);
                 MaterialVisibilityRenderTests(gl);
-                VolumePreviewTest();
-                EnvironmentRenderTest(gl);
+                VolumePreviewTests();
+                EnvironmentRenderTests(gl);
                 CameraInputTests(gl);
                 MultisampleFallbackTests(gl);
                 AnimatedBufferTests(gl);

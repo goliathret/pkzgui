@@ -529,7 +529,7 @@ void ModelRenderer::EnsureFramebuffer(int width, int height)
         gl3::GenRenderbuffers(1, &msaaColorBuffer);
         gl3::GenRenderbuffers(1, &msaaDepthBuffer);
         bool complete = false;
-        for (int samples = msaaSamples; samples >= 2; samples /= 2)
+        for (int samples = kMsaaSamples; samples >= 2; samples /= 2)
         {
             if (samples > maxSamples)
                 continue;

@@ -179,7 +179,7 @@ namespace
         const auto revision = session.revision;
         Check(session.Merge(donor) && !session.dirty && revision == session.revision &&
               session.package->Serialize() == before, "Repeating the merge changed the package");
-        builder.littleEndian = true;
+        builder.isLittleEndian = true;
         builder.Build().WriteToFile(donor);
         Check(!session.Merge(donor) && !session.dirty && revision == session.revision &&
               session.package->Serialize() == before, "Incompatible merge modified the destination");
@@ -192,7 +192,7 @@ namespace
             const auto path = directory / (little ? "strings.pkz" : "strings.pak");
             PKPackageBuilder builder;
             builder.packageId = 3;
-            builder.littleEndian = little;
+            builder.isLittleEndian = little;
             RZStringTable table;
             table.name = "subtitles";
             auto& line = table.Add("line", u"Opening");
@@ -217,7 +217,7 @@ namespace
                 Check(movedOffset % 4 == 0, "Subtitle edit misaligned the Xbox texture post-load chunk");
             Check(RZTexture::Load(saved, texture).DecodeLevel0() == pixels, "Subtitle edit left a stale texture offset");
             session.selected = session.package->FindChunkIf([](const CMChunk& c) { return c.FindChild(StringTable) != nullptr; });
-            const auto edited = ReadStrings(*SelectedStringTable(session)).entries.at(0);
+            const auto edited = ReadStringTable(*SelectedStringTable(session)).entries.at(0);
             Check(edited.nameCRC == table.entries[0].nameCRC && edited.subs.size() == 2 &&
                   edited.subs[0].text == u"Opening" && edited.subs[1].text == u"Fin — 日本語 🌍" &&
                   edited.subs[1].startTime == 1.5f && edited.subs[1].endTime == 3.0f,
@@ -225,7 +225,7 @@ namespace
             EditString(session, 0, 1, u8"Fin — 日本語 🌍");
             Check(!session.dirty, "Unchanged string marked the package dirty");
             EditString(session, 0, 0, "");
-            Check(ReadStrings(*SelectedStringTable(session)).entries[0].Text().empty(), "Could not clear string");
+            Check(ReadStringTable(*SelectedStringTable(session)).entries[0].Text().empty(), "Could not clear string");
         }
     }
 

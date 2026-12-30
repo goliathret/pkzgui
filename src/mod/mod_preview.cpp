@@ -58,7 +58,7 @@ void ModPreview::Show(const PackageSession& session)
         return;
     }
     title = file->path;
-    contents.kind = DetectModFile(*file);
+    contents.kind = DetectModFileKind(*file);
     contents = LoadModFile(*file);
     if (contents.kind == ModFileContents::Kind::Image)
     {
