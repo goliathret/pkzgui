@@ -9,6 +9,8 @@
 
 struct Mat4;
 
+Mat4 ViewProjection(const OrbitCamera& camera, float aspect);
+
 class ModelRenderer
 {
 public:
@@ -73,6 +75,9 @@ private:
     void EnsureGrid();
     void EnsureWhiteTexture();
     void EnsureSkeleton();
+    void BeginFrame(int width, int height);
+    void DrawGrid(const Mat4& modelViewProjection);
+    void ResolveFrame(int width, int height);
     void DrawBones(const std::vector<BUVector3>& positions, const std::vector<uint32_t>& parents, int highlighted,
         const Mat4& modelViewProjection, const OrbitCamera& camera, bool overlay);
     void UploadMeshes(const std::vector<RZGeometry::Mesh>& meshes);

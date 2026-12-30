@@ -136,11 +136,7 @@ void ModelPreview::UpdateBonePose(const std::vector<BUMatrix>& world)
 
 int ModelPreview::BoneAt(const ImVec2& origin, const ImVec2& size, const ImVec2& point) const
 {
-    const BUVector3 eye = camera.Eye();
-    const Mat4 view = Mat4::LookAt(eye, camera.target, camera.Up());
-    const Mat4 projection = Mat4::Perspective(OrbitCamera::kFieldOfView, size.x / std::max(size.y, 1.0f),
-                                              OrbitCamera::kNearPlane, camera.distance * 20.0f + 10.0f);
-    const Mat4 mvp = projection * view;
+    const Mat4 mvp = ViewProjection(camera, size.x / std::max(size.y, 1.0f));
     int best = -1;
     float bestDistance = 12.0f;
     for (size_t i = 0; i < bonePositions.size(); ++i)

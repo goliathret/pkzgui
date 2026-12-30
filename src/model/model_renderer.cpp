@@ -166,6 +166,12 @@ void main() {
     }
 }
 
+Mat4 ViewProjection(const OrbitCamera& camera, float aspect)
+{
+    return Mat4::Perspective(OrbitCamera::kFieldOfView, aspect, OrbitCamera::kNearPlane, camera.distance * 20.0f + 10.0f) *
+        Mat4::LookAt(camera.Eye(), camera.target, camera.Up());
+}
+
 ModelRenderer::~ModelRenderer()
 {
     Release();
@@ -203,18 +209,8 @@ void ModelRenderer::EnsureGrid()
     gl3::BindVertexArray(0);
 }
 
-void ModelRenderer::Render(const std::vector<RZGeometry::Mesh>& meshes, const std::vector<MeshStyle>& styles,
-    const OrbitCamera& camera, bool twoSided, int width, int height, const BoneOverlay* bones)
+void ModelRenderer::BeginFrame(int width, int height)
 {
-    const GLStateGuard savedState;
-    EnsureProgram();
-    EnsureFramebuffer(width, height);
-    EnsureWhiteTexture();
-    if (gpuMeshes.empty())
-        UploadMeshes(meshes);
-    if (vertexColorsDirty)
-        UploadVertexColors();
-
     gl3::BindFramebuffer(GL_FRAMEBUFFER, msaaFramebuffer ? msaaFramebuffer : framebuffer);
     glViewport(0, 0, width, height);
     glDisable(GL_SCISSOR_TEST);
@@ -226,20 +222,10 @@ void ModelRenderer::Render(const std::vector<RZGeometry::Mesh>& meshes, const st
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
-    if (twoSided)
-        glDisable(GL_CULL_FACE);
-    else
-        glEnable(GL_CULL_FACE);
-    glCullFace(GL_BACK);
-    glFrontFace(GL_CCW);
+}
 
-    const BUVector3 eye = camera.Eye();
-    const Mat4 model;
-    const Mat4 view = Mat4::LookAt(eye, camera.target, camera.Up());
-    const Mat4 projection = Mat4::Perspective(OrbitCamera::kFieldOfView, float(width) / float(height),
-                                              OrbitCamera::kNearPlane, camera.distance * 20.0f + 10.0f);
-    const Mat4 modelViewProjection = projection * (view * model);
-
+void ModelRenderer::DrawGrid(const Mat4& modelViewProjection)
+{
     EnsureGrid();
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -253,11 +239,46 @@ void ModelRenderer::Render(const std::vector<RZGeometry::Mesh>& meshes, const st
     glDrawArrays(GL_LINES, 0, gridVertexCount);
     gl3::BindVertexArray(0);
     glDisable(GL_BLEND);
+}
+
+void ModelRenderer::ResolveFrame(int width, int height)
+{
+    if (!msaaFramebuffer)
+        return;
+    gl3::BindFramebuffer(GL_READ_FRAMEBUFFER, msaaFramebuffer);
+    gl3::BindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
+    gl3::BlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+}
+
+void ModelRenderer::Render(const std::vector<RZGeometry::Mesh>& meshes, const std::vector<MeshStyle>& styles,
+    const OrbitCamera& camera, bool twoSided, int width, int height, const BoneOverlay* bones)
+{
+    const GLStateGuard savedState;
+    EnsureProgram();
+    EnsureFramebuffer(width, height);
+    EnsureWhiteTexture();
+    if (gpuMeshes.empty())
+        UploadMeshes(meshes);
+    if (vertexColorsDirty)
+        UploadVertexColors();
+
+    BeginFrame(width, height);
+    if (twoSided)
+        glDisable(GL_CULL_FACE);
+    else
+        glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    glFrontFace(GL_CCW);
+
+    const Mat4 model;
+    const Mat4 modelViewProjection = ViewProjection(camera, float(width) / float(height));
+    DrawGrid(modelViewProjection);
 
     gl3::UseProgram(program);
     gl3::UniformMatrix4fv(Uniform("uMVP"), 1, GL_FALSE, modelViewProjection.m);
     gl3::UniformMatrix4fv(Uniform("uModel"), 1, GL_FALSE, model.m);
     gl3::Uniform3f(Uniform("uLightDir"), kLightDirection[0], kLightDirection[1], kLightDirection[2]);
+    const BUVector3 eye = camera.Eye();
     gl3::Uniform3f(Uniform("uViewPos"), eye.x, eye.y, eye.z);
     gl3::Uniform1i(Uniform("uTexture"), 0);
 
@@ -283,13 +304,7 @@ void ModelRenderer::Render(const std::vector<RZGeometry::Mesh>& meshes, const st
     if (bones && bones->positions && bones->parents)
         DrawBones(*bones->positions, *bones->parents, bones->highlighted, modelViewProjection, camera, true);
 
-    if (msaaFramebuffer)
-    {
-        gl3::BindFramebuffer(GL_READ_FRAMEBUFFER, msaaFramebuffer);
-        gl3::BindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
-        gl3::BlitFramebuffer(0, 0, width, height,
-            0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    }
+    ResolveFrame(width, height);
 }
 
 void ModelRenderer::EnsureSkeleton()
@@ -307,49 +322,13 @@ void ModelRenderer::RenderSkeleton(const std::vector<BUVector3>& positions, cons
 {
     const GLStateGuard savedState;
     EnsureFramebuffer(width, height);
-    EnsureGrid();
-
-    gl3::BindFramebuffer(GL_FRAMEBUFFER, msaaFramebuffer ? msaaFramebuffer : framebuffer);
-    glViewport(0, 0, width, height);
-    glDisable(GL_SCISSOR_TEST);
-    glDisable(GL_BLEND);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glDepthMask(GL_TRUE);
-    glClearColor(kClearColor[0], kClearColor[1], kClearColor[2], kClearColor[3]);
-    glClearDepth(1.0);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
+    BeginFrame(width, height);
     glDisable(GL_CULL_FACE);
-
-    const BUVector3 eye = camera.Eye();
-    const Mat4 model;
-    const Mat4 view = Mat4::LookAt(eye, camera.target, camera.Up());
-    const Mat4 projection = Mat4::Perspective(OrbitCamera::kFieldOfView, float(width) / float(height),
-                                              OrbitCamera::kNearPlane, camera.distance * 20.0f + 10.0f);
-    const Mat4 modelViewProjection = projection * (view * model);
-
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    gl3::UseProgram(gridProgram);
-    gl3::Uniform1i(gl3::GetUniformLocation(gridProgram, "uFade"), 1);
-    gl3::UniformMatrix4fv(gl3::GetUniformLocation(gridProgram, "uMVP"), 1, GL_FALSE, modelViewProjection.m);
-    gl3::Uniform3f(gl3::GetUniformLocation(gridProgram, "uColor"), 0.35f, 0.37f, 0.40f);
-
-    gl3::BindVertexArray(gridVAO);
-    glDrawArrays(GL_LINES, 0, gridVertexCount);
-    gl3::BindVertexArray(0);
-    glDisable(GL_BLEND);
-
+    const Mat4 modelViewProjection = ViewProjection(camera, float(width) / float(height));
+    DrawGrid(modelViewProjection);
     DrawBones(positions, parents, highlighted, modelViewProjection, camera, false);
 
-    if (msaaFramebuffer)
-    {
-        gl3::BindFramebuffer(GL_READ_FRAMEBUFFER, msaaFramebuffer);
-        gl3::BindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
-        gl3::BlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    }
+    ResolveFrame(width, height);
 }
 
 void ModelRenderer::DrawBones(const std::vector<BUVector3>& positions, const std::vector<uint32_t>& parents,
