@@ -769,9 +769,6 @@ void ModelPreview::ExportGeometryObj(const std::string& path) const
 
 void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimation) const
 {
-    if (geometry.meshes.empty() && !isHierarchy)
-        throw std::runtime_error("No meshes to export.");
-
     const RZGeometry& src = (bindGeometry && !bindGeometry->meshes.empty()) ? *bindGeometry : geometry;
     if (src.meshes.empty())
         throw std::runtime_error("No meshes to export.");
@@ -800,11 +797,8 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
                 {
                     const auto bytes = ReadFile(std::filesystem::u8path(state.retexturePath));
                     const auto image = DecodeTextureImage(bytes);
-                    GlbTexture img;
-                    img.name = src.materials[mi].name;
-                    img.materialIndex = mi;
-                    img.pngBytes = BUPng::EncodeRGBA8(image.rgba.data(), image.width, image.height);
-                    images.push_back(std::move(img));
+                    images.push_back({src.materials[mi].name,
+                        BUPng::EncodeRGBA8(image.rgba.data(), image.width, image.height), mi});
                     continue;
                 }
                 catch (...)
@@ -818,19 +812,8 @@ void ModelPreview::ExportGeometryGlb(const std::string& path, bool includeAnimat
         }
     }
 
-    const RZHierarchy* skel = nullptr;
-    if (animationSkeleton)
-        skel = &*animationSkeleton;
-    else if (isHierarchy && boneCount > 0)
-    {
-        if (selectedRig >= 0 && size_t(selectedRig) < animationRigs.size())
-            skel = &animationRigs[size_t(selectedRig)];
-    }
-
-    const RZGeometrySkin* skinPtr = animationSkin ? &*animationSkin : nullptr;
-    const RZHAnim* clipPtr = (includeAnimation && animationClip) ? &*animationClip : nullptr;
-
-    ::ExportGeometryGlb(path, src, images, skel, skinPtr, clipPtr, 30.0f);
+    ::ExportGeometryGlb(path, src, images, animationSkeleton ? &*animationSkeleton : nullptr,
+        animationSkin ? &*animationSkin : nullptr, includeAnimation && animationClip ? &*animationClip : nullptr);
 }
 
 const std::optional<CMChunkResourceHeader>& ModelPreview::PackageTexture(size_t material) const
