@@ -96,7 +96,8 @@ void ScenePreview::Update(const PackageSession& session, const std::optional<CMC
     title = owner ? owner->GetName() : ToString(chunk.GetIDToEnum());
     try
     {
-        if (chunk.GetMaskedID() == GenSub_Resource && chunk.HasWideLength() && !chunk.isLittleEndian && chunk.FindChild(CutScene))
+        if (chunk.GetMaskedID() == GenSub_Resource && (chunk.HasWideLength() || chunk.isLittleEndian) &&
+            chunk.FindChild(CutScene))
         {
             active = true;
             scene = RZCutscene::Load(*key.package, chunk, dependencies);
