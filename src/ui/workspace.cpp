@@ -379,7 +379,9 @@ void Workspace::DrawResourcePanel()
 {
     BeginPanel("Resource view", ImVec2(0, 0));
     PanelTitle("Resource view");
-    if (session.selected && session.selected->GetMaskedID() == Gen_PackagesInfo)
+    if (streamBrowser.IsActive())
+        DrawStreams();
+    else if (session.selected && session.selected->GetMaskedID() == Gen_PackagesInfo)
         DrawPackageCatalog(*session.selected);
     else if (texturePreview.IsActive())
         texturePreview.Draw();
@@ -441,8 +443,8 @@ void Workspace::DrawInspectorColumn(float height)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, kInspectorPadding);
     ImGui::BeginChild("Inspector column", ImVec2(0, height));
     const float top = ImGui::GetCursorPosY();
-    const bool model = modelPreview.IsActive();
-    const bool texture = resource && resource->GetResourceType() == kCMResourceType_Texture;
+    const bool model = !streamBrowser.IsActive() && modelPreview.IsActive();
+    const bool texture = !streamBrowser.IsActive() && resource && resource->GetResourceType() == kCMResourceType_Texture;
     const bool lower = model || texture;
     panes.lowerInspectorHeight = std::clamp(panes.lowerInspectorHeight, 100.0f, std::max(100.0f, height - 140.0f));
     const float upperHeight = lower ? std::max(1.0f, height - panes.lowerInspectorHeight - kGap) : height;
@@ -493,6 +495,11 @@ void Workspace::DrawInspectorColumn(float height)
 
 void Workspace::DrawInspectorTitle()
 {
+    if (streamBrowser.IsActive())
+    {
+        streamBrowser.DrawTitle();
+        return;
+    }
     if (!session.selected)
     {
         PanelTitle("Inspector");
@@ -533,6 +540,11 @@ void Workspace::DrawInspectorTitle()
 
 void Workspace::DrawFields()
 {
+    if (streamBrowser.IsActive())
+    {
+        DrawStreamFields();
+        return;
+    }
     if (!session.selected)
     {
         ImGui::TextDisabled("Open a package and select a chunk.");
@@ -744,7 +756,7 @@ void Workspace::DrawBusyOverlay()
             bulkExport.Cancel();
     }
     else
-        ImGui::TextUnformatted(incomingPackage.IsLoading() ? "Loading package..." : "Decoding XMA2 with ffmpeg...");
+        ImGui::TextUnformatted(incomingPackage.IsLoading() ? "Loading package..." : streamBrowser.IsLoading() ? "Loading streams..." : "Decoding audio...");
     ImGui::End();
 }
 

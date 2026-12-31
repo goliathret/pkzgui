@@ -1,6 +1,7 @@
 #pragma once
 #include "app/app_menu.h"
 #include "audio/audio.h"
+#include "audio/stream_browser.h"
 #include "hud/hud_preview.h"
 #include "mod/mod_preview.h"
 #include "model/model_picture.h"
@@ -36,6 +37,7 @@ public:
     void DrawEmbedded();
     void UpdateMenus(AppMenu& menu) const;
     bool ShowPackageCatalog();
+    void BrowseStreams(std::filesystem::path path = {});
     bool HasUnsavedPackages() const;
     bool IsReady() const;
     bool IsPackageOpen(const std::string& path) const;
@@ -107,6 +109,11 @@ private:
     void DrawPanels();
     void DrawDialogs();
     void DrawPackageCatalog(const CMChunk& chunk);
+    std::map<uint32_t, std::string> CatalogNames() const;
+    void PollStreams();
+    void CloseStreams();
+    void DrawStreams();
+    void DrawStreamFields();
     void LoadCatalogEntry(uint32_t id, bool dependencies);
 
     void DrawMainColumn(float width, float height);
@@ -165,6 +172,7 @@ private:
     ScenePreview scenePreview;
     ModPreview modPreview;
     AudioPlayer player;
+    StreamBrowser streamBrowser;
     DebugLog log;
     PaneSizes panes;
 

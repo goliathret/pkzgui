@@ -46,7 +46,7 @@ namespace
 
 bool Workspace::IsBusy() const
 {
-    return incomingPackage.IsLoading() || player.IsBusy() || bulkExport.IsRunning();
+    return incomingPackage.IsLoading() || player.IsBusy() || bulkExport.IsRunning() || streamBrowser.IsLoading();
 }
 
 bool Workspace::IsReady() const
@@ -116,6 +116,9 @@ void Workspace::Execute(Command command)
         case Command::PlayAudio:
             PlaySelectedAudio();
             break;
+        case Command::BrowseStreams:
+            BrowseStreams();
+            break;
         case Command::PlayCutscene:
             PlayCutscene();
             break;
@@ -137,6 +140,7 @@ void Workspace::UpdateMenus(AppMenu& menu) const
         resource->GetResourceType() == kCMResourceType_Texture;
     const bool audioSelected = ready && audio.has_value();
     menu.SetEnabled(Command::OpenPackage, ready);
+    menu.SetEnabled(Command::BrowseStreams, ready);
     for (Command command : {Command::MergePackage, Command::Save, Command::SaveAs, Command::SaveDecompressed,
              Command::ExtractAll, Command::FindInPackage})
         menu.SetEnabled(command, ready && hasPackage);
@@ -174,6 +178,7 @@ void Workspace::PollBackgroundWork()
         BeginPackageLoad(path, pendingCatalogPackages.empty());
     }
     player.Poll(session.status, session.error);
+    streamBrowser.Poll(session.status, session.error);
     if (auto result = bulkExport.Poll())
     {
         for (const std::string& failure : result->failures)
@@ -213,6 +218,7 @@ void Workspace::RefreshSelection()
     if (changed)
     {
         refreshed = key;
+        streamBrowser.Close();
         resource.reset();
         audio.reset();
         audioError.clear();

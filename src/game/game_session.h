@@ -22,6 +22,7 @@ private:
     Workspace workspace;
     std::filesystem::path dataDirectory;
     std::filesystem::path mainPath;
+    std::filesystem::path streamsPath;
     std::vector<std::string> dataFiles;
     bool wantsClose = false;
     float dataPanelWidth = 260.0f;
