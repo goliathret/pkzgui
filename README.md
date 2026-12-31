@@ -9,6 +9,7 @@ Supported Games
 
 Supported Features
 - Audio, Animation and Cutscene Playback
+- Browsing the audio of Streams2.dat by subtitle, language and package
 - Model and basic material viewing
 - Texture Viewing and Replacing
 
