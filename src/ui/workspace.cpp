@@ -753,6 +753,7 @@ void Workspace::DrawBusyOverlay()
         ImGui::ProgressBar(float(done) / float(total), ImVec2(ImGui::GetFontSize() * 20, 0));
         ImGui::TextDisabled("%s", bulkExport.Current().c_str());
         if (ImGui::Button("Cancel"))
+        ImGui::TextUnformatted("Keep the app open until this finishes.");
             bulkExport.Cancel();
     }
     else
