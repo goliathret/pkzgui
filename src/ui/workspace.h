@@ -2,6 +2,7 @@
 #include "app/app_menu.h"
 #include "audio/audio.h"
 #include "audio/stream_browser.h"
+#include "audio/stream_export.h"
 #include "hud/hud_preview.h"
 #include "mod/mod_preview.h"
 #include "model/model_picture.h"
@@ -114,6 +115,8 @@ private:
     void CloseStreams();
     void DrawStreams();
     void DrawStreamFields();
+    void DrawExtractStreamsDialog();
+    void ExtractStreams(const std::vector<size_t>& selection);
     void LoadCatalogEntry(uint32_t id, bool dependencies);
 
     void DrawMainColumn(float width, float height);
@@ -196,6 +199,8 @@ private:
     BulkExport bulkExport;
     BulkExportOptions extractOptions;
     std::optional<BulkExportCounts> extractCounts;
+    StreamExportOptions streamOptions;
+    bool choosingStreams = false;
 
     std::optional<TextureReplacement> replacement;
     std::optional<ModelPictureRequest> modelPicture;

@@ -18,6 +18,9 @@ public:
     void DrawFields() const;
     void DrawSubtitles() const;
     std::optional<RZAudioSample> TakeSample();
+    const StreamLibrary* Library() const { return library ? &*library : nullptr; }
+    const std::vector<size_t>& Listed() const { return matches; }
+    const std::map<uint32_t, std::string>& Packages() const { return packages; }
     bool HasSelection() const { return selected.has_value(); }
 
 private:
