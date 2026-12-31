@@ -13,7 +13,7 @@ PackageCatalog PackageCatalog::Read(const CMChunk& chunk)
             continue;
         constexpr size_t nameLength = 128;
         constexpr size_t dependencyLimit = 8;
-        const size_t size = child.version == 1 ? 152 : child.version == 3 ? 164 : 0;
+        const size_t size = child.version == 1 ? 152 : child.version == 2 ? 160 : child.version == 3 ? 164 : 0;
         if (!size || child.data.size() != size)
             throw std::runtime_error("Unsupported package catalog entry layout.");
 

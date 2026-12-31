@@ -226,18 +226,19 @@ namespace
 
     void PackageCatalogTests()
     {
-        for (bool wide : {false, true})
+        for (int version : {1, 2, 3})
         {
+            const bool wide = version == 3;
             auto catalog = CMChunk::Container(Gen_PackagesInfo, 1, wide);
             const auto add = [&](uint32_t id, const char* name, std::initializer_list<uint16_t> dependencies) {
-                auto entry = CMChunk::Leaf(PackageInfo, wide ? 3 : 1, {}, wide);
+                auto entry = CMChunk::Leaf(PackageInfo, uint16_t(version), {}, wide);
                 entry.Append(id);
                 entry.AppendBytes(name, std::char_traits<char>::length(name));
                 entry.data.resize(132);
                 entry.Append<uint32_t>(static_cast<uint32_t>(dependencies.size()));
                 for (uint16_t dependency : dependencies)
                     entry.Append(dependency);
-                entry.data.resize(wide ? 164 : 152);
+                entry.data.resize(version == 1 ? 152 : version == 2 ? 160 : 164);
                 catalog.AddChild(std::move(entry));
             };
             add(10, "Section", {2, 3});
