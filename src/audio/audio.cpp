@@ -429,7 +429,7 @@ Command DrawAudioPreview(const RZAudioSample& sample, AudioPlayer& player)
 void DrawAudioFields(const RZAudioSample& sample)
 {
     const auto& format = sample.format;
-    FieldRow("formatTag", HexString(format.formatTag) + (sample.IsPC() ? " (PCM)" : " (XMA2)"));
+    FieldRow("formatTag", HexString(format.formatTag) + (sample.IsVorbis() ? " (Wwise Vorbis)" : sample.IsPC() ? " (PCM)" : " (XMA2)"));
     FieldRow("channels", std::to_string(format.channels));
     FieldRow("samplesPerSec", std::to_string(format.samplesPerSec));
     FieldRow("avgBytesPerSec", std::to_string(format.avgBytesPerSec));
