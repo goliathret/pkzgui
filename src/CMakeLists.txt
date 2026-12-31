@@ -46,6 +46,7 @@ add_library(pkzgui_lib STATIC
     app/app_menu.cpp
     app/application.cpp
     audio/audio.cpp
+    audio/stream_browser.cpp
     audio/stream_library.cpp
     game/game_config.cpp
     game/game_launcher.cpp
@@ -84,7 +85,8 @@ add_library(pkzgui_lib STATIC
     ui/workspace_assets.cpp
     ui/workspace_catalog.cpp
     ui/workspace_commands.cpp
-    ui/workspace_scene.cpp)
+    ui/workspace_scene.cpp
+    ui/workspace_streams.cpp)
 target_include_directories(pkzgui_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(pkzgui_lib PUBLIC pkzlib imgui nfd miniaudio Threads::Threads)
 target_compile_features(pkzgui_lib PUBLIC cxx_std_17)

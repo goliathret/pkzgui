@@ -24,6 +24,7 @@ enum class Command
     ReplaceTextureBmp,
     ExtractAudio,
     PlayAudio,
+    BrowseStreams,
     PlayCutscene,
     PutPictureOnModel,
     ToggleTheme,

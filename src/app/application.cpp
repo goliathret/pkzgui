@@ -201,7 +201,8 @@ void Application::Run()
                      Command::SaveDecompressed, Command::ExtractAll, Command::FindInPackage,
                      Command::ExtractTexturePng, Command::ReplaceTexturePng,
                      Command::ExtractTextureBmp, Command::ReplaceTextureBmp, Command::ExtractTextureDds,
-                     Command::ReplaceTextureDds, Command::ExtractAudio, Command::PlayAudio, Command::PlayCutscene})
+                     Command::ReplaceTextureDds, Command::ExtractAudio, Command::PlayAudio, Command::PlayCutscene,
+                     Command::BrowseStreams})
                 menu.SetEnabled(command, false);
         }
         else

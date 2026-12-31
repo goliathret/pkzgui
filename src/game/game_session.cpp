@@ -47,6 +47,7 @@ void GameSession::RefreshDataFiles()
     mainPath = FindCatalogPackage(dataDirectory, "Main");
     if (mainPath.empty())
         mainPath = FindCatalogPackage(dataDirectory, "main");
+    streamsPath = RZAudioStreams::FindFile(dataDirectory / "Main.pkz");
 }
 
 void GameSession::Draw()
@@ -87,6 +88,11 @@ void GameSession::DrawHeader()
     ImGui::BeginDisabled(mainPath.empty() || !workspace.IsReady());
     if (ImGui::Button("Package catalog") && !workspace.ShowPackageCatalog())
         workspace.Open(mainPath.u8string());
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(streamsPath.empty() || !workspace.IsReady());
+    if (ImGui::Button("Audio streams"))
+        workspace.BrowseStreams(streamsPath);
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::Text("%s  [%s]", entry.title.c_str(), PlatformLabel(entry.platform));

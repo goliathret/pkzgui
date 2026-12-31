@@ -73,6 +73,8 @@ namespace
     constexpr MenuItem kAudioItems[] = {
         {"Extract sample (WAV)...", nullptr, Command::ExtractAudio},
         {"Play sample", nullptr, Command::PlayAudio},
+        kSeparator,
+        {"Browse streams...", nullptr, Command::BrowseStreams},
     };
 
     struct Menu
