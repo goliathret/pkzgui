@@ -6,6 +6,7 @@
 #include "Resource/RZGeometry.h"
 #include <algorithm>
 #include <set>
+#include <thread>
 
 namespace
 {
@@ -121,41 +122,62 @@ size_t BulkExport::Start(const PKPackage& package, const PKModPack* mod, const s
             if (IsExtractable(file))
                 jobs.push_back({file.path, folder / std::filesystem::u8path(file.path),
                     [file](const std::filesystem::path& path) { ExtractModFile(file, path); }});
+    return Start(std::move(jobs));
+}
+
+size_t BulkExport::Start(std::vector<Job> jobs, size_t workers)
+{
+    if (IsRunning())
+        throw std::runtime_error("An extraction is already running.");
+    std::set<std::filesystem::path> folders;
     for (const Job& job : jobs)
-        std::filesystem::create_directories(job.path.parent_path());
+        folders.insert(job.path.parent_path());
+    for (const auto& folder : folders)
+        std::filesystem::create_directories(folder);
 
     done = 0;
     cancelled = false;
     total = jobs.size();
-    task = std::async(std::launch::async, [this, jobs = std::move(jobs)] { return Run(jobs); });
+    task = std::async(std::launch::async, [this, workers, jobs = std::move(jobs)] { return Run(jobs, workers); });
     return total;
 }
 
-BulkExport::Result BulkExport::Run(const std::vector<Job>& jobs)
+BulkExport::Result BulkExport::Run(const std::vector<Job>& jobs, size_t workers)
 {
     Result result;
-    for (const Job& job : jobs)
-    {
-        if (cancelled)
+    std::atomic<size_t> next{0};
+    const auto work = [&] {
+        for (size_t i; !cancelled && (i = next++) < jobs.size();)
         {
-            result.cancelled = true;
-            break;
-        }
-        {
+            const Job& job = jobs[i];
+            {
+                const std::lock_guard lock(mutex);
+                current = job.name;
+            }
+            std::string failure;
+            try
+            {
+                job.write(job.path);
+            }
+            catch (const std::exception& error)
+            {
+                failure = job.name + ": " + error.what();
+            }
             const std::lock_guard lock(mutex);
-            current = job.name;
+            if (failure.empty())
+                ++result.written;
+            else
+                result.failures.push_back(std::move(failure));
+            ++done;
         }
-        try
-        {
-            job.write(job.path);
-            ++result.written;
-        }
-        catch (const std::exception& error)
-        {
-            result.failures.push_back(job.name + ": " + error.what());
-        }
-        ++done;
-    }
+    };
+    std::vector<std::thread> helpers;
+    for (size_t i = 1; i < workers; ++i)
+        helpers.emplace_back(work);
+    work();
+    for (auto& helper : helpers)
+        helper.join();
+    result.cancelled = cancelled && done < jobs.size();
     return result;
 }
 
