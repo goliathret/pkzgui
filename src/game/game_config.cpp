@@ -33,6 +33,10 @@ const std::vector<GameDefinition>& GameDefinitions()
         {"Spider-Man: Edge of Time", GamePlatform::ReEOT},
         {"Spider-Man: Shattered Dimensions", GamePlatform::X360},
         {"Spider-Man: Shattered Dimensions", GamePlatform::PC},
+        {"The Amazing Spider-Man", GamePlatform::PC},
+        {"The Amazing Spider-Man", GamePlatform::X360},
+        {"The Amazing Spider-Man 2", GamePlatform::PC},
+        {"The Amazing Spider-Man 2", GamePlatform::X360},
     };
     return definitions;
 }
