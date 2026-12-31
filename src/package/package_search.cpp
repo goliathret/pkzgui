@@ -31,7 +31,7 @@ std::optional<CMChunkResourceHeader> ReadResourceHeader(const CMChunk& chunk)
 
 std::string PackageResourceTypeName(const CMChunkResourceHeader& resource)
 {
-    if (!resource.isLittleEndian)
+    if (!resource.isLittleEndian || resource.version > 3)
         switch (resource.GetRawResourceType())
         {
         case 0x101: return "GameObj";
