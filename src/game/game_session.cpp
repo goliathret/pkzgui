@@ -30,15 +30,16 @@ void GameSession::RefreshDataFiles()
     dataFiles.clear();
     mainPath.clear();
     std::error_code error;
-    for (auto entry = std::filesystem::directory_iterator(dataDirectory, error);
-         !error && entry != std::filesystem::directory_iterator(); entry.increment(error))
+    for (auto entry = std::filesystem::recursive_directory_iterator(dataDirectory, error);
+         !error && entry != std::filesystem::recursive_directory_iterator(); entry.increment(error))
     {
         std::error_code fileError;
         if (!entry->is_regular_file(fileError))
             continue;
         const auto& path = entry->path();
         const auto ext = Lowercase(path.extension().u8string());
-        if (ext != ".pkz" && ext != ".pak")
+        const bool isMacMetadata = path.filename().u8string().rfind("._", 0) == 0;
+        if (isMacMetadata || (ext != ".pkz" && ext != ".pak"))
             continue;
         dataFiles.push_back(path.u8string());
     }
