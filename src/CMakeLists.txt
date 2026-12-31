@@ -46,6 +46,7 @@ add_library(pkzgui_lib STATIC
     app/app_menu.cpp
     app/application.cpp
     audio/audio.cpp
+    audio/stream_library.cpp
     game/game_config.cpp
     game/game_launcher.cpp
     game/game_session.cpp
@@ -124,6 +125,9 @@ if(PKZGUI_BUILD_TESTS)
 
     pkzgui_test(audio_sample_test)
     add_test(NAME audio_sample COMMAND audio_sample_test)
+
+    pkzgui_test(stream_library_test)
+    add_test(NAME stream_library COMMAND stream_library_test)
 
     pkzgui_test(animation_test)
     add_test(NAME animation COMMAND animation_test)
