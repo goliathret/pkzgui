@@ -39,10 +39,18 @@ public:
         bool cancelled = false;
     };
 
+    struct Job
+    {
+        std::string name;
+        std::filesystem::path path;
+        std::function<void(const std::filesystem::path&)> write;
+    };
+
     ~BulkExport();
 
     size_t Start(const PKPackage& package, const PKModPack* mod, const std::filesystem::path& folder,
         const BulkExportOptions& options);
+    size_t Start(std::vector<Job> jobs, size_t workers = 1);
     bool IsRunning() const { return task.valid(); }
     void Cancel() { cancelled = true; }
     size_t Done() const { return done; }
@@ -51,14 +59,7 @@ public:
     std::optional<Result> Poll();
 
 private:
-    struct Job
-    {
-        std::string name;
-        std::filesystem::path path;
-        std::function<void(const std::filesystem::path&)> write;
-    };
-
-    Result Run(const std::vector<Job>& jobs);
+    Result Run(const std::vector<Job>& jobs, size_t workers);
 
     std::future<Result> task;
     std::atomic<size_t> done{0};
