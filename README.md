@@ -4,13 +4,15 @@ pkzgui is a GUI application which can be used to view, and modify the proprietar
 Supported Games
 - Spider-Man: Edge Of Time — X360
 - Spider-Man: Shattered Dimension — Windows
-- The Amazing Spider-Man — Windows
+- The Amazing Spider-Man — Windows, X360
 - The Amazing Spider-Man 2 — Windows
 
 Supported Features
-- Audio and Animation Playback
+- Audio, Animation and Cutscene Playback
 - Model and basic material viewing
 - Texture Viewing and Replacing
+
+Audio of The Amazing Spider-Man on Windows is Wwise Vorbis. Its codebooks are in the executable of the game, so open packages from the `Data` folder of the game.
 
 Planned Features
 - Audio Replacing
