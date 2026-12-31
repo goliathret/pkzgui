@@ -212,6 +212,7 @@ void Workspace::DrawDialogs()
     DrawReplaceTextureDialog();
     DrawModelPictureDialog();
     DrawExtractAllDialog();
+    DrawExtractStreamsDialog();
     DrawDependencyDialog();
     DrawErrorDialog();
 }
@@ -752,8 +753,8 @@ void Workspace::DrawBusyOverlay()
         ImGui::Text("Extracting %zu of %zu", std::min(done + 1, total), total);
         ImGui::ProgressBar(float(done) / float(total), ImVec2(ImGui::GetFontSize() * 20, 0));
         ImGui::TextDisabled("%s", bulkExport.Current().c_str());
-        if (ImGui::Button("Cancel"))
         ImGui::TextUnformatted("Keep the app open until this finishes.");
+        if (ImGui::Button("Cancel"))
             bulkExport.Cancel();
     }
     else
